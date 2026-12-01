@@ -23,7 +23,7 @@ class Command(BaseCommand):
                     "but one of them silenced Richard before he could expose a dark secret."
                 ),
                 "location": "Blackwood Mansion — Private Study",
-                "difficulty": "MEDIUM",
+                "difficulty": "HARD",
                 "victim_name": "Richard Malhotra",
                 "incident_time": "9:00 PM – 10:00 PM",
                 "correct_weapon": "Heavy Brass Candlestick",
@@ -462,7 +462,7 @@ class Command(BaseCommand):
                     "title": "CASE #004 · The Glass Orchid",
                     "description": "Botanist Dr. Leena Rao collapses inside a sealed conservatory moments before a rare orchid is due to be transferred to a public collection. The glasshouse access log shows only three people entered after closing.",
                     "location": "Aster Conservatory — Rain House",
-                    "difficulty": "HARD",
+                    "difficulty": "MEDIUM",
                     "victim_name": "Dr. Leena Rao",
                     "incident_time": "6:40 PM – 7:25 PM",
                     "correct_weapon": "Foxglove Concentrate",

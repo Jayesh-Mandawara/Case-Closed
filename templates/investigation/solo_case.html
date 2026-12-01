@@ -33,15 +33,33 @@
   <aside class="cc-board-suspects" aria-label="Suspects to connect to evidence">
     <div class="cc-board-column-label">PERSONS OF INTEREST <span>{{ suspects|length }}</span></div>
     {% for suspect in suspects %}
-      <button type="button" class="cc-board-suspect" id="suspect-{{ suspect.id }}" data-node-type="suspect" data-node-id="{{ suspect.id }}" aria-label="Select suspect {{ suspect.name }} to connect to a clue">
-        {% if suspect.avatar %}
-          <img src="{{ suspect.avatar.url }}" alt="">
-        {% else %}
-          <span class="cc-avatar-placeholder">{{ suspect.name|first|upper }}</span>
-        {% endif %}
-        <span><small>{{ suspect.role_title }}</small><strong>{{ suspect.name }}</strong></span>
-        <span class="cc-suspect-target" aria-hidden="true">+</span>
-      </button>
+      <div class="cc-board-suspect-entry">
+        <div class="cc-board-suspect-row">
+          <button type="button" class="cc-board-suspect" id="suspect-{{ suspect.id }}" data-node-type="suspect" data-node-id="{{ suspect.id }}" aria-label="Select suspect {{ suspect.name }} to connect to a clue">
+            {% if suspect.avatar %}
+              <img src="{{ suspect.avatar.url }}" alt="">
+            {% else %}
+              <span class="cc-avatar-placeholder">{{ suspect.name|first|upper }}</span>
+            {% endif %}
+            <span><small>{{ suspect.role_title }}</small><strong>{{ suspect.name }}</strong></span>
+          </button>
+          <button
+            type="button"
+            class="cc-suspect-details-toggle"
+            aria-expanded="false"
+            aria-controls="suspect-dossier-{{ suspect.id }}"
+            aria-label="Show details for {{ suspect.name }}"
+            data-suspect-name="{{ suspect.name }}"
+          ><span class="cc-suspect-toggle-icon" aria-hidden="true"></span></button>
+        </div>
+        <div class="cc-suspect-dossier" id="suspect-dossier-{{ suspect.id }}" aria-hidden="true">
+          <div class="cc-suspect-dossier-content">
+            <span class="cc-suspect-dossier-role">{{ suspect.role_title }}</span>
+            <p>{{ suspect.description }}</p>
+            <blockquote>“{{ suspect.alibi }}”</blockquote>
+          </div>
+        </div>
+      </div>
     {% endfor %}
   </aside>
   <div class="cc-board-coordinates">CASE {{ case.slug|upper }} · EVIDENCE MAP · {{ evidence|length }} ITEMS</div>
@@ -101,6 +119,7 @@
   const key = board.dataset.boardKey;
   const clues = [...board.querySelectorAll('[data-node-type="clue"]')];
   const suspects = [...board.querySelectorAll('[data-node-type="suspect"]')];
+  const dossierToggles = [...board.querySelectorAll(".cc-suspect-details-toggle")];
   let selectedClue = null;
   let links = [];
 
@@ -207,6 +226,21 @@
         ? "Connection removed."
         : `String connected to ${suspect.querySelector("strong").textContent}. Keep following the evidence.`;
       drawThreads();
+    });
+  });
+
+  dossierToggles.forEach((toggle) => {
+    toggle.addEventListener("click", () => {
+      const dossier = document.getElementById(toggle.getAttribute("aria-controls"));
+      const expanded = toggle.getAttribute("aria-expanded") !== "true";
+      toggle.setAttribute("aria-expanded", String(expanded));
+      dossier.classList.toggle("is-open", expanded);
+      dossier.setAttribute("aria-hidden", String(!expanded));
+      toggle.setAttribute(
+        "aria-label",
+        `${expanded ? "Hide" : "Show"} details for ${toggle.dataset.suspectName}`
+      );
+      requestAnimationFrame(drawThreads);
     });
   });
 
