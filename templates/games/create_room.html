@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Create Game Room{% endblock %}
+{% block content %}
+<div class="columns is-centered">
+  <div class="column is-6">
+    <div class="cc-card cc-gold-border cc-form-panel">
+      <span class="cc-badge-gold mb-2">MULTIPLAYER CASE SETUP</span>
+      <h2 class="title is-3 has-text-white mt-2">Build your game room.</h2>
+      <p class="cc-muted-copy mb-4">Choose a published mystery and decide whether detectives compete individually or as teams. You’ll get a shareable room link and QR code in the lobby.</p>
+      {% if has_cases %}
+        <form method="post" class="cc-form">
+          {% csrf_token %}
+          {% for field in form %}
+            <div class="field">
+              <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+              {{ field }}
+              {% if field.help_text %}<p class="helptext">{{ field.help_text }}</p>{% endif %}
+              {% if field.errors %}
+                <p class="help is-danger">{{ field.errors|striptags }}</p>
+              {% endif %}
+            </div>
+          {% endfor %}
+          <div class="buttons mt-4">
+            <button class="button is-gold is-fullwidth" type="submit">Generate Room Code & QR</button>
+          </div>
+        </form>
+      {% else %}
+        <div class="notification is-warning is-light">
+          No published cases found. Load built-in cases or publish one first.
+        </div>
+        <a class="button is-gold" href="{% url 'case_list' %}">Go to Case Archive</a>
+      {% endif %}
+      <a class="button is-light is-outlined mt-3" href="{% url 'host_dashboard' %}">Back to Game Studio</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

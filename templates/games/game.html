@@ -1,0 +1,285 @@
+{% extends "base.html" %}
+{% block title %}Investigation · {{ room.room_code }}{% endblock %}
+{% block content %}
+<!-- Top Status & Timer Bar -->
+<div class="cc-card cc-gold-border mb-4">
+  <div class="columns is-vcentered is-multiline">
+    <div class="column is-5">
+      <span class="cc-badge-red">ROOM {{ room.room_code }} · {{ room.case.difficulty }}</span>
+      <h1 class="title is-4 has-text-white mt-2 mb-1">{{ room.case.title }}</h1>
+      <p class="is-size-7" style="color: var(--cc-muted);">
+        Victim: <strong class="has-text-white">{{ room.case.victim_name }}</strong> ·
+        {{ room.case.location }} · {{ room.case.incident_time }}
+      </p>
+    </div>
+    <div class="column is-3 has-text-centered">
+      <p class="is-size-7" style="color: var(--cc-muted);">TIME REMAINING</p>
+      <div id="countdownTimer" class="cc-timer">--:--</div>
+      <span id="roomStatusBadge" class="cc-badge-gold">{{ room.get_status_display }}</span>
+      <span id="roomConnectionStatus" class="cc-connection-status" data-state="connecting" role="status" aria-live="polite">Connecting live updates…</span>
+    </div>
+    <div class="column is-4 has-text-right-tablet">
+      {% if participant %}
+        <p class="is-size-7" style="color: var(--cc-muted);">DETECTIVE SCORE</p>
+        <p class="title is-3 mb-1" style="color: var(--cc-gold);"><span id="myScore">{{ participant.score }}</span> pts</p>
+        <p class="is-size-7" style="color: var(--cc-muted);">
+          {{ participant.nickname }}{% if participant.team %} · Team {{ participant.team.name }}{% endif %}
+        </p>
+      {% else %}
+        <p class="is-size-7" style="color: var(--cc-muted);">HOST MONITOR</p>
+        <p class="title is-5 has-text-white mb-0">{{ participants_count }} Detectives · {{ accusations_count }} Accused</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{% if room.is_revealed %}
+  <div class="notification is-success mb-4">
+    <strong>CASE SOLVED & REVEALED!</strong> The Host has unlocked the official solution and final standings.
+    <a class="button is-small is-dark ml-3" href="{% url 'results_view' room.room_code %}">View Case Reveal & Podium</a>
+  </div>
+{% elif room.status == 'PAUSED' %}
+  <div class="notification is-warning mb-4">
+    <strong>INVESTIGATION PAUSED:</strong> Wait for the Host to resume the session.
+  </div>
+{% elif room.status == 'COMPLETED' %}
+  <div class="notification is-warning mb-4">
+    <strong>ROOM CLOSED:</strong> The host ended this session without revealing the solution. Your case and scores remain on file.
+  </div>
+{% endif %}
+
+{% if is_host %}
+  <!-- Host Control Panel -->
+  <div class="cc-card cc-classified mb-4">
+    <div class="is-flex is-justify-content-space-between is-align-items-center is-flex-wrap-wrap">
+      <div>
+        <span class="cc-badge-red">HOST CONTROLS</span>
+        <p class="is-size-7 mt-1" style="color: var(--cc-muted);">
+          Evidence Wave Unlocked: <strong class="has-text-white">{{ room.unlocked_clue_level }} / {{ max_clue_level }}</strong>
+          ({{ unlocked_evidence.count }} of {{ total_evidence_count }} clues visible) ·
+          Accusations Submitted: <strong class="has-text-white">{{ accusations_count }} / {{ participants_count }}</strong>
+        </p>
+      </div>
+      <div class="buttons mt-2">
+        <a class="button is-small is-light" href="{% url 'lobby' room.room_code %}">QR & Lobby</a>
+        {% if room.status == 'ACTIVE' %}
+          <form method="post" action="{% url 'host_control' room.room_code %}" style="margin:0;">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="pause">
+            <button class="button is-small is-warning" type="submit">Pause Game</button>
+          </form>
+        {% elif room.status == 'PAUSED' or room.status == 'WAITING' %}
+          <form method="post" action="{% url 'host_control' room.room_code %}" style="margin:0;">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="resume">
+            <button class="button is-small is-success" type="submit">Resume Game</button>
+          </form>
+        {% endif %}
+        {% if room.unlocked_clue_level < max_clue_level %}
+          <form method="post" action="{% url 'host_control' room.room_code %}" style="margin:0;">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="unlock_clue">
+            <button class="button is-small is-gold" type="submit">Unlock Next Clue Wave</button>
+          </form>
+        {% endif %}
+        <a class="button is-small is-info" href="{% url 'leaderboard_view' room.room_code %}">Projector Leaderboard</a>
+        {% if room.status != 'COMPLETED' %}
+          <form method="post" action="{% url 'host_control' room.room_code %}" style="margin:0;" onsubmit="return confirm('Reveal the true culprit to all students now?');">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="reveal">
+            <button class="button is-small is-crimson" type="submit">End & Reveal Culprit</button>
+          </form>
+          <form method="post" action="{% url 'host_control' room.room_code %}" style="margin:0;" onsubmit="return confirm('Close this room without revealing the solution? Scores and case history will be kept.');">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="close">
+            <button class="button is-small is-danger is-outlined" type="submit">Close Room</button>
+          </form>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+{% endif %}
+
+<!-- Case Brief -->
+<div class="cc-card mb-4">
+  <span class="cc-badge-gold mb-2">CRIME SCENE BRIEFING</span>
+  <p class="mt-2" style="color: var(--cc-text); line-height: 1.65;">{{ room.case.description }}</p>
+</div>
+
+<!-- Investigation Action Modules -->
+<div class="columns is-multiline mb-4 cc-game-tools">
+  <div class="column is-6-tablet is-3-desktop">
+    <article class="cc-card cc-game-tool-card">
+      <p class="cc-badge-gold mb-2">EVIDENCE LOCKER</p>
+      <h3 class="title is-5 has-text-white">Inspect Clues</h3>
+      <p class="is-size-7 mb-3" style="color: var(--cc-muted);">
+        Unlocked: {{ unlocked_evidence.count }}/{{ total_evidence_count }} clues<br>
+        Collected: {{ discovered_ids|length }}
+      </p>
+      <a class="button is-gold is-fullwidth" href="{% url 'evidence_locker' room.room_code %}">{% if participant %}Open Evidence Locker{% else %}Preview Evidence{% endif %}</a>
+    </article>
+  </div>
+
+  <div class="column is-6-tablet is-3-desktop">
+    <article class="cc-card cc-game-tool-card">
+      {% if participant %}
+        <p class="cc-badge-gold mb-2">SUSPECT INTERVIEWS</p>
+        <h3 class="title is-5 has-text-white">Question Suspects</h3>
+        <p class="is-size-7 mb-3" style="color: var(--cc-muted);">
+          Suspects: {{ suspects.count }}<br>
+          Questioned: {{ interrogated_ids|length }}/{{ suspects.count }}
+        </p>
+        <a class="button is-gold is-fullwidth" href="{% url 'interrogation_hub' room.room_code %}">Enter Interrogation Room</a>
+      {% else %}
+        <p class="cc-badge-gold mb-2">DETECTIVE TOOL</p>
+        <h3 class="title is-5 has-text-white">Suspect Interviews</h3>
+        <p class="is-size-7 mb-3" style="color: var(--cc-muted);">Joined Student Detectives can question each suspect during an active investigation. Their answers and question limits are saved per detective.</p>
+        <a class="button is-light is-outlined is-fullwidth" href="#suspect-dossiers">Review Suspect Dossiers</a>
+      {% endif %}
+    </article>
+  </div>
+
+  <div class="column is-6-tablet is-3-desktop">
+    <article class="cc-card cc-game-tool-card">
+      <p class="cc-badge-gold mb-2">CHRONOLOGY PUZZLE</p>
+      <h3 class="title is-5 has-text-white">Case Timeline</h3>
+      <p class="is-size-7 mb-3" style="color: var(--cc-muted);">
+        Status: {% if has_timeline %}Submitted{% else %}Not Solved Yet{% endif %}
+      </p>
+      <a class="button is-gold is-fullwidth" href="{% url 'timeline_puzzle' room.room_code %}">{% if participant %}Reconstruct Timeline{% else %}Preview Timeline{% endif %}</a>
+    </article>
+  </div>
+
+  <div class="column is-6-tablet is-3-desktop">
+    <article class="cc-card cc-classified cc-game-tool-card">
+      <p class="cc-badge-red mb-2">FINAL VERDICT</p>
+      <h3 class="title is-5 has-text-white">Accuse Culprit</h3>
+      <p class="is-size-7 mb-3" style="color: var(--cc-muted);">
+        {% if has_accused %}Accusation Sealed!{% else %}Name culprit, weapon & motive{% endif %}
+      </p>
+      {% if not participant %}
+        <a class="button is-light is-outlined is-fullwidth" href="{% url 'leaderboard_view' room.room_code %}">View Player Standings</a>
+      {% elif has_accused or room.is_revealed %}
+        <a class="button is-crimson is-fullwidth" href="{% url 'results_view' room.room_code %}">View Status / Reveal</a>
+      {% else %}
+        <a class="button is-crimson is-fullwidth" href="{% url 'final_accusation' room.room_code %}">Submit Accusation</a>
+      {% endif %}
+    </article>
+  </div>
+</div>
+
+<!-- Suspects & Live Standings Preview -->
+<div class="columns is-multiline">
+  <div class="column is-12-tablet is-7-desktop">
+    <div class="cc-card" id="suspect-dossiers">
+      <h3 class="title is-5 has-text-white">Suspect Dossiers</h3>
+      {% for s in suspects %}
+        <div class="cc-card-elevated mb-3">
+          <div class="is-flex is-justify-content-space-between is-align-items-center is-flex-wrap-wrap">
+            <div>
+              <strong class="has-text-white">{{ s.name }}</strong>
+              <span class="is-size-7 ml-2" style="color: var(--cc-gold);">{{ s.role_title }}</span>
+            </div>
+            {% if participant %}
+              <a class="button is-small is-gold" href="{% url 'interrogate_suspect' room.room_code s.id %}">Interrogate</a>
+            {% else %}
+              <span class="cc-player-only-note">Players can question this suspect</span>
+            {% endif %}
+          </div>
+          <p class="is-size-7 mt-2" style="color: var(--cc-muted);">{{ s.description }}</p>
+          <p class="is-size-7 mt-1" style="color: var(--cc-text);"><strong>Public Alibi:</strong> "{{ s.alibi }}"</p>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="column is-12-tablet is-5-desktop">
+    <div class="cc-card">
+      <div class="is-flex is-justify-content-space-between is-align-items-center mb-3">
+        <h3 class="title is-5 has-text-white mb-0">Live Leaderboard</h3>
+        <a class="button is-small is-light" href="{% url 'leaderboard_view' room.room_code %}">Full View</a>
+      </div>
+      <table class="table is-fullwidth cc-table">
+        <thead>
+          <tr><th>#</th><th>Detective</th><th>Score</th></tr>
+        </thead>
+        <tbody id="miniLeaderboard">
+          {% for row in leaderboard.individuals|slice:":8" %}
+            <tr>
+              <td>{{ row.rank }}</td>
+              <td>{{ row.nickname }}{% if row.team %} <span class="is-size-7" style="color: var(--cc-gold);">({{ row.team }})</span>{% endif %}</td>
+              <td><strong style="color: var(--cc-gold);">{{ row.score }}</strong></td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="3" style="color: var(--cc-muted);">No detectives yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  let secondsLeft = {{ room.seconds_remaining }};
+  let roomStatus = "{{ room.status }}";
+  const timerEl = document.getElementById("countdownTimer");
+  const statusEl = document.getElementById("roomStatusBadge");
+
+  function renderTimer() {
+    const mins = Math.floor(secondsLeft / 60);
+    const secs = secondsLeft % 60;
+    timerEl.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  }
+  renderTimer();
+
+  setInterval(function () {
+    if (roomStatus === "ACTIVE" && secondsLeft > 0) {
+      secondsLeft -= 1;
+      renderTimer();
+    }
+  }, 1000);
+
+  function updateLeaderboard(rows) {
+    const tbody = document.getElementById("miniLeaderboard");
+    if (!tbody || !rows) return;
+    tbody.innerHTML = rows.slice(0, 8).map(r => `
+      <tr>
+        <td>${r.rank}</td>
+        <td>${r.nickname}${r.team ? ` <span class="is-size-7" style="color: var(--cc-gold);">(${r.team})</span>` : ''}</td>
+        <td><strong style="color: var(--cc-gold);">${r.score}</strong></td>
+      </tr>
+    `).join('') || '<tr><td colspan="3">No detectives yet.</td></tr>';
+  }
+
+  async function syncState() {
+    try {
+      const res = await fetch("{% url 'game_state_api' room.room_code %}");
+      if (!res.ok) return;
+      const data = await res.json();
+      secondsLeft = data.seconds_remaining;
+      roomStatus = data.status;
+      statusEl.textContent = data.status;
+      const scoreEl = document.getElementById("myScore");
+      if (scoreEl) scoreEl.textContent = data.my_score;
+      updateLeaderboard(data.leaderboard.individuals);
+      if (data.is_revealed) {
+        window.location.href = "{% url 'results_view' room.room_code %}";
+      }
+    } catch (e) {}
+  }
+
+  CaseClosedWS.connectRoom("{{ room.room_code }}", function (ev) {
+    if (ev.type === "case_revealed") {
+      window.location.href = "{% url 'results_view' room.room_code %}";
+    } else if (ev.type === "clue_unlocked") {
+      window.location.reload();
+    } else {
+      syncState();
+    }
+  });
+
+  setInterval(syncState, 5000);
+</script>
+{% endblock %}

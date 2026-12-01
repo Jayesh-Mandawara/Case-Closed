@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Register{% endblock %}
+{% block content %}
+<main class="cc-auth-layout cc-auth-layout-register">
+  <aside class="cc-auth-story">
+    <span class="cc-eyebrow">YOUR STORY · YOUR INVESTIGATION</span>
+    <h1>Every great<br>case needs<br><em>your eye.</em></h1>
+    <p>Create a profile to save your investigations, keep your score, or invite student detectives into a hosted game.</p>
+    <div class="cc-auth-stamp"><span>CHOOSE YOUR CLEARANCE</span><strong>Two ways to investigate.</strong></div>
+  </aside>
+  <section class="cc-auth-panel">
+    <span class="cc-badge-gold mb-3">NEW DETECTIVE ENROLLMENT</span>
+    <h2>Make your account.</h2>
+    <p class="cc-auth-intro">Choose the account that matches how you’ll play. Hosting access is reserved for personal accounts and managed hosts.</p>
+    <form method="post" class="cc-form">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ next }}">
+      {% for field in form %}
+        {% if field.name == "role" %}
+          <fieldset class="field cc-role-field">
+            <legend>{{ field.label }}</legend>
+            <div class="cc-role-options">
+              {% for value, label in field.field.choices %}
+                <label class="cc-role-option" for="id_role_{{ forloop.counter0 }}">
+                  <input type="radio" name="{{ field.html_name }}" value="{{ value }}" id="id_role_{{ forloop.counter0 }}" required
+                    {% if field.value == value %}checked{% endif %}>
+                  <span class="cc-role-copy">
+                    <strong>{{ label }}</strong>
+                    <small>{% if value == "STUDENT" %}Join a hosted classroom or team game and question suspects.{% else %}Play cases solo and host individual or team games for friends.{% endif %}</small>
+                  </span>
+                  <span class="cc-role-check" aria-hidden="true">✓</span>
+                </label>
+              {% endfor %}
+            </div>
+            {% if field.help_text %}<p class="helptext">{{ field.help_text }}</p>{% endif %}
+            {% if field.errors %}<p class="help is-danger">{{ field.errors|striptags }}</p>{% endif %}
+          </fieldset>
+        {% else %}
+          <div class="field">
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% if field.help_text %}<span class="helptext">{{ field.help_text|safe }}</span>{% endif %}
+            {% if field.errors %}<p class="help is-danger">{{ field.errors|striptags }}</p>{% endif %}
+          </div>
+        {% endif %}
+      {% endfor %}
+      {% if form.non_field_errors %}
+        <div class="notification is-danger is-light">{{ form.non_field_errors|striptags }}</div>
+      {% endif %}
+      <button class="button is-gold is-fullwidth cc-auth-submit" type="submit">Create my detective account <span aria-hidden="true">→</span></button>
+    </form>
+    <p class="cc-auth-switch">Already have an account? <a href="{% url 'login' %}{% if next %}?next={{ next|urlencode }}{% endif %}">Sign in <span aria-hidden="true">↗</span></a></p>
+  </section>
+</main>
+{% endblock %}

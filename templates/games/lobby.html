@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+{% block title %}Lobby · {{ room.room_code }}{% endblock %}
+{% block content %}
+<div class="columns is-multiline">
+  <div class="column is-5">
+    <div class="cc-card cc-gold-border has-text-centered">
+      <span class="cc-badge-red mb-2">ROOM ACCESS CODE</span>
+      <div class="cc-room-code my-2">{{ room.room_code }}</div>
+      <p class="mb-3" style="color: var(--cc-muted);">
+        Case: <strong class="has-text-white">{{ room.case.title }}</strong><br>
+        Mode: <strong style="color: var(--cc-gold);">{{ room.get_mode_display }}</strong> ·
+        Timer: <strong class="has-text-white">{{ room.duration_minutes }} min</strong>
+      </p>
+
+      <div class="box has-background-white p-3 is-inline-block mb-3">
+        <img src="{{ qr_data_uri }}" alt="QR Code for room {{ room.room_code }}" style="width: 210px; height: 210px;">
+      </div>
+
+      <p class="is-size-7 mb-2" style="color: var(--cc-muted);">Scan QR or open link to join:</p>
+      <div class="field has-addons">
+        <div class="control is-expanded">
+          <input id="joinLinkInput" class="input is-small" type="text" value="{{ join_url }}" readonly>
+        </div>
+        <div class="control">
+          <button class="button is-small is-gold" type="button" onclick="copyJoinLink()">Copy</button>
+        </div>
+      </div>
+
+      {% if is_host %}
+        <div class="mt-4">
+          {% if room.status == 'WAITING' %}
+            <form method="post" action="{% url 'host_control' room.room_code %}">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="start">
+              <button class="button is-gold is-medium is-fullwidth" type="submit">Start Classroom Investigation</button>
+            </form>
+          {% else %}
+            <a class="button is-gold is-medium is-fullwidth" href="{% url 'game_view' room.room_code %}">Go to Live Command Center</a>
+          {% endif %}
+        </div>
+      {% else %}
+        <div class="cc-card-elevated mt-4">
+          <p class="cc-badge-gold mb-2">CONNECTED AS {{ participant.nickname }}</p>
+          {% if participant.team %}
+            <p class="is-size-7" style="color: var(--cc-muted);">Team: <strong class="has-text-white">{{ participant.team.name }}</strong></p>
+          {% endif %}
+          <p class="mt-2" style="color: var(--cc-muted);">Waiting for the Host to start the investigation...</p>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="column is-7">
+    <div class="cc-card">
+      <div class="is-flex is-justify-content-space-between is-align-items-center mb-3">
+        <h3 class="title is-4 has-text-white mb-0">Joined Detectives (<span id="playerCount">{{ participants.count }}</span>)</h3>
+        <span id="roomConnectionStatus" class="cc-connection-status" data-state="connecting" role="status" aria-live="polite">Connecting live updates…</span>
+      </div>
+
+      {% if room.mode == 'TEAM' %}
+        <div id="teamRoster" class="mb-4">
+          <p class="is-size-7 mb-2" style="color: var(--cc-gold);"><strong>Teams Formed:</strong></p>
+          <div class="tags" id="teamTags">
+            {% for t in teams %}
+              <span class="tag is-dark is-medium" style="border: 1px solid var(--cc-gold);">{{ t.name }} ({{ t.members.count }})</span>
+            {% empty %}
+              <span style="color: var(--cc-muted);">No teams formed yet.</span>
+            {% endfor %}
+          </div>
+        </div>
+      {% endif %}
+
+      <div id="participantList" class="columns is-multiline">
+        {% for p in participants %}
+          <div class="column is-6">
+            <div class="cc-card-elevated py-2 px-3">
+              <strong class="has-text-white">{{ p.nickname }}</strong>
+              {% if p.team %}
+                <span class="is-size-7 ml-2" style="color: var(--cc-gold);">[{{ p.team.name }}]</span>
+              {% endif %}
+            </div>
+          </div>
+        {% empty %}
+          <div class="column is-12">
+            <p style="color: var(--cc-muted);">No students have joined yet. Display the QR code on the projector!</p>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  function copyJoinLink() {
+    const input = document.getElementById('joinLinkInput');
+    input.select();
+    navigator.clipboard && navigator.clipboard.writeText(input.value);
+  }
+
+  const roomCode = "{{ room.room_code }}";
+  const isHost = {{ is_host|yesno:"true,false" }};
+  const gameUrl = "{% url 'game_view' room.room_code %}";
+
+  function renderLobbyState(data) {
+    document.getElementById('playerCount').textContent = data.participant_count;
+    const listEl = document.getElementById('participantList');
+    if (data.participants.length === 0) {
+      listEl.innerHTML = '<div class="column is-12"><p style="color: var(--cc-muted);">No students have joined yet.</p></div>';
+    } else {
+      listEl.innerHTML = data.participants.map(p => `
+        <div class="column is-6">
+          <div class="cc-card-elevated py-2 px-3">
+            <strong class="has-text-white">${p.nickname}</strong>
+            ${p.team ? `<span class="is-size-7 ml-2" style="color: var(--cc-gold);">[${p.team}]</span>` : ''}
+          </div>
+        </div>
+      `).join('');
+    }
+    const teamTags = document.getElementById('teamTags');
+    if (teamTags && data.teams) {
+      teamTags.innerHTML = data.teams.length
+        ? data.teams.map(t => `<span class="tag is-dark is-medium" style="border: 1px solid var(--cc-gold);">${t.name} (${t.count})</span>`).join('')
+        : '<span style="color: var(--cc-muted);">No teams formed yet.</span>';
+    }
+    if (!isHost && data.status === 'ACTIVE') {
+      window.location.href = gameUrl;
+    }
+  }
+
+  async function pollLobby() {
+    try {
+      const res = await fetch("{% url 'lobby_state_api' room.room_code %}");
+      if (res.ok) renderLobbyState(await res.json());
+    } catch (e) {}
+  }
+
+  CaseClosedWS.connectRoom(roomCode, function (event) {
+    if (event.type === 'player_joined') {
+      pollLobby();
+    } else if (event.type === 'game_started' && !isHost) {
+      window.location.href = gameUrl;
+    }
+  });
+
+  setInterval(pollLobby, 3000);
+</script>
+{% endblock %}

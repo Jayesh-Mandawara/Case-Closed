@@ -1,0 +1,221 @@
+{% extends "base.html" %}
+{% block title %}Evidence Board · {{ case.title }}{% endblock %}
+{% block content %}
+<header class="cc-investigation-heading">
+  <div>
+    <a class="cc-back-link" href="{% url 'case_preview' case.slug %}">← Case file</a>
+    <span class="cc-eyebrow">ACTIVE INVESTIGATION · {{ case.get_difficulty_display|upper }}</span>
+    <h1>{{ case.title }}</h1>
+    <p>{{ case.location }} <span aria-hidden="true">·</span> {{ case.incident_time }} <span aria-hidden="true">·</span> Detective {{ request.user.username }}</p>
+  </div>
+  <div class="cc-investigation-progress"><span class="cc-live-dot"></span> YOUR THEORY IS PRIVATE</div>
+</header>
+
+<section class="cc-board-instructions">
+  <div><span class="cc-eyebrow">THE EVIDENCE ROOM</span><strong>Move the clues. Follow the connections.</strong><p>Drag a clue anywhere on the board. Click a clue, then click a suspect to connect them with a red string. Your board layout is saved in this browser.</p></div>
+  <button type="button" class="button is-small is-light is-outlined" id="resetEvidenceBoard">Reset board</button>
+</section>
+
+<div class="cc-board-surface" id="evidenceBoard" data-board-key="case-board-{{ attempt.id }}">
+  <svg class="cc-board-threads" id="boardThreads" aria-hidden="true"></svg>
+  <div class="cc-board-clue-field" id="clueField" aria-label="Draggable evidence clues">
+    {% for item in evidence %}
+      <article class="cc-board-clue" id="clue-{{ item.id }}" draggable="true" tabindex="0" role="button" aria-label="Evidence: {{ item.title }}. Select, then select a suspect to connect." data-node-type="clue" data-node-id="{{ item.id }}" style="--card-index: {{ forloop.counter0 }};">
+        <span class="cc-pin"></span>
+        <small>{{ item.get_evidence_type_display }} · FILE {{ forloop.counter|stringformat:"02d" }}</small>
+        <h3>{{ item.title }}</h3>
+        <details><summary>Inspect clue</summary><p>{{ item.description }}</p></details>
+      </article>
+    {% empty %}
+      <p class="cc-board-empty">No evidence has been filed in this case.</p>
+    {% endfor %}
+  </div>
+  <aside class="cc-board-suspects" aria-label="Suspects to connect to evidence">
+    <div class="cc-board-column-label">PERSONS OF INTEREST <span>{{ suspects|length }}</span></div>
+    {% for suspect in suspects %}
+      <button type="button" class="cc-board-suspect" id="suspect-{{ suspect.id }}" data-node-type="suspect" data-node-id="{{ suspect.id }}" aria-label="Select suspect {{ suspect.name }} to connect to a clue">
+        {% if suspect.avatar %}
+          <img src="{{ suspect.avatar.url }}" alt="">
+        {% else %}
+          <span class="cc-avatar-placeholder">{{ suspect.name|first|upper }}</span>
+        {% endif %}
+        <span><small>{{ suspect.role_title }}</small><strong>{{ suspect.name }}</strong></span>
+        <span class="cc-suspect-target" aria-hidden="true">+</span>
+      </button>
+    {% endfor %}
+  </aside>
+  <div class="cc-board-coordinates">CASE {{ case.slug|upper }} · EVIDENCE MAP · {{ evidence|length }} ITEMS</div>
+</div>
+<p class="cc-board-feedback" id="boardFeedback" aria-live="polite">Select a clue, then a person of interest to connect them.</p>
+
+<section class="cc-verdict-panel" id="final-verdict">
+  <div class="cc-verdict-heading">
+    <span class="cc-eyebrow">WHEN YOU'RE READY</span>
+    <h2>Put a name to the evidence.</h2>
+    <p>Your verdict is final. A correct culprit, weapon, and motive earns up to 250 XP.</p>
+  </div>
+  <form method="post" class="cc-verdict-form">
+    {% csrf_token %}
+    <div class="columns is-multiline">
+      <div class="column is-4">
+        <label for="suspect-choice">Who committed the crime?</label>
+        <select id="suspect-choice" name="suspect" required>
+          <option value="">Select a suspect</option>
+          {% for suspect in suspects %}
+            <option value="{{ suspect.id }}">{{ suspect.name }} · {{ suspect.role_title }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="column is-4">
+        <label for="weapon-choice">What was the weapon?</label>
+        <select id="weapon-choice" name="weapon" required>
+          <option value="">Select a weapon</option>
+          {% for weapon in weapon_choices %}<option value="{{ weapon }}">{{ weapon }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="column is-4">
+        <label for="motive-choice">What was the motive?</label>
+        <select id="motive-choice" name="motive" required>
+          <option value="">Select a motive</option>
+          {% for motive in motive_choices %}<option value="{{ motive }}">{{ motive }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="column is-12">
+        <label for="explanation">Make your case <span class="cc-muted-copy">(at least 20 characters)</span></label>
+        <textarea id="explanation" name="explanation" rows="3" minlength="20" required placeholder="Which clues support your theory? What doesn't add up?"></textarea>
+      </div>
+    </div>
+    <button class="button is-gold is-medium" type="submit">Seal my final verdict <span aria-hidden="true">→</span></button>
+    <p class="cc-muted-copy mt-3">Submitting reveals the solution and saves your result to your detective dossier.</p>
+  </form>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(() => {
+  const board = document.getElementById("evidenceBoard");
+  const field = document.getElementById("clueField");
+  const svg = document.getElementById("boardThreads");
+  const feedback = document.getElementById("boardFeedback");
+  const key = board.dataset.boardKey;
+  const clues = [...board.querySelectorAll('[data-node-type="clue"]')];
+  const suspects = [...board.querySelectorAll('[data-node-type="suspect"]')];
+  let selectedClue = null;
+  let links = [];
+
+  try {
+    const saved = JSON.parse(localStorage.getItem(key) || "{}");
+    links = Array.isArray(saved.links) ? saved.links : [];
+    Object.entries(saved.positions || {}).forEach(([id, point]) => {
+      const card = document.getElementById(`clue-${id}`);
+      if (!card || !Number.isFinite(point.x) || !Number.isFinite(point.y)) return;
+      card.style.position = "absolute";
+      card.style.left = `${point.x}px`;
+      card.style.top = `${point.y}px`;
+    });
+  } catch (error) {
+    localStorage.removeItem(key);
+  }
+
+  function saveBoard() {
+    const positions = {};
+    clues.forEach((card) => {
+      if (card.style.position === "absolute") {
+        positions[card.dataset.nodeId] = {
+          x: parseFloat(card.style.left),
+          y: parseFloat(card.style.top)
+        };
+      }
+    });
+    localStorage.setItem(key, JSON.stringify({ positions, links }));
+  }
+
+  function drawThreads() {
+    const bounds = board.getBoundingClientRect();
+    svg.setAttribute("viewBox", `0 0 ${bounds.width} ${bounds.height}`);
+    svg.replaceChildren();
+    links = links.filter((link) =>
+      document.getElementById(`clue-${link.clue}`) &&
+      document.getElementById(`suspect-${link.suspect}`)
+    );
+    links.forEach((link) => {
+      const clue = document.getElementById(`clue-${link.clue}`).getBoundingClientRect();
+      const suspect = document.getElementById(`suspect-${link.suspect}`).getBoundingClientRect();
+      const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+      line.setAttribute("x1", clue.left + clue.width / 2 - bounds.left);
+      line.setAttribute("y1", clue.top + clue.height / 2 - bounds.top);
+      line.setAttribute("x2", suspect.left + suspect.width / 2 - bounds.left);
+      line.setAttribute("y2", suspect.top + suspect.height / 2 - bounds.top);
+      line.setAttribute("class", "cc-thread-line");
+      svg.appendChild(line);
+    });
+    saveBoard();
+  }
+
+  clues.forEach((clue) => {
+    clue.addEventListener("dragstart", (event) => {
+      event.dataTransfer.setData("text/plain", clue.dataset.nodeId);
+      event.dataTransfer.effectAllowed = "move";
+    });
+    clue.addEventListener("click", () => {
+      clues.forEach((item) => item.classList.remove("is-selected"));
+      clue.classList.add("is-selected");
+      selectedClue = clue.dataset.nodeId;
+      feedback.textContent = `Clue selected: ${clue.querySelector("h3").textContent}. Now choose a suspect.`;
+    });
+  });
+
+  board.addEventListener("dragover", (event) => {
+    if (event.target.closest(".cc-board-clue, .cc-board-suspect")) event.preventDefault();
+    else event.preventDefault();
+  });
+  board.addEventListener("drop", (event) => {
+    const id = event.dataTransfer.getData("text/plain");
+    const card = document.getElementById(`clue-${id}`);
+    if (!card) return;
+    const targetSuspect = event.target.closest(".cc-board-suspect");
+    if (targetSuspect) {
+      links = links.filter((link) => !(link.clue === id && link.suspect === targetSuspect.dataset.nodeId));
+      links.push({ clue: id, suspect: targetSuspect.dataset.nodeId });
+      feedback.textContent = `Connected "${card.querySelector("h3").textContent}" to ${targetSuspect.querySelector("strong").textContent}.`;
+      drawThreads();
+      return;
+    }
+    event.preventDefault();
+    const bounds = field.getBoundingClientRect();
+    const x = Math.max(8, Math.min(event.clientX - bounds.left - 100, bounds.width - 208));
+    const y = Math.max(8, Math.min(event.clientY - bounds.top - 50, bounds.height - 132));
+    card.style.position = "absolute";
+    card.style.left = `${x}px`;
+    card.style.top = `${y}px`;
+    drawThreads();
+  });
+
+  suspects.forEach((suspect) => {
+    suspect.addEventListener("click", () => {
+      if (!selectedClue) {
+        feedback.textContent = "Choose a clue first, then choose the suspect it points to.";
+        return;
+      }
+      const existing = links.findIndex((link) =>
+        link.clue === selectedClue && link.suspect === suspect.dataset.nodeId
+      );
+      if (existing >= 0) links.splice(existing, 1);
+      else links.push({ clue: selectedClue, suspect: suspect.dataset.nodeId });
+      feedback.textContent = existing >= 0
+        ? "Connection removed."
+        : `String connected to ${suspect.querySelector("strong").textContent}. Keep following the evidence.`;
+      drawThreads();
+    });
+  });
+
+  document.getElementById("resetEvidenceBoard").addEventListener("click", () => {
+    localStorage.removeItem(key);
+    window.location.reload();
+  });
+  window.addEventListener("resize", drawThreads);
+  requestAnimationFrame(drawThreads);
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Manage Cases{% endblock %}
+{% block content %}
+<div class="is-flex is-justify-content-space-between is-align-items-center mb-4">
+  <div>
+    <span class="cc-badge-gold">HOST ARCHIVE</span>
+    <h1 class="title is-3 has-text-white mt-2">Crime Cases</h1>
+  </div>
+  <div class="buttons">
+    <form method="post" action="{% url 'seed_builtin_cases' %}" style="margin:0;">
+      {% csrf_token %}
+      <button class="button is-light is-outlined" type="submit">Load Built-in Cases</button>
+    </form>
+    <a class="button is-gold" href="{% url 'case_create' %}">+ New Crime Case</a>
+  </div>
+</div>
+
+<div class="columns is-multiline">
+  {% for c in cases %}
+    <div class="column is-6">
+      <div class="cc-card cc-gold-border">
+        <div class="is-flex is-justify-content-space-between is-align-items-center mb-2">
+          <span class="{% if c.is_published %}cc-badge-green{% else %}cc-badge-red{% endif %}">
+            {% if c.is_published %}PUBLISHED{% else %}DRAFT{% endif %}
+          </span>
+          <span class="cc-badge-gold">{{ c.difficulty }}</span>
+        </div>
+        <h3 class="title is-4 has-text-white mt-2">{{ c.title }}</h3>
+        <p class="mb-3" style="color: var(--cc-muted);">{{ c.description|truncatewords:28 }}</p>
+        <p class="is-size-7 mb-3" style="color: var(--cc-muted);">
+          Victim: <strong class="has-text-white">{{ c.victim_name }}</strong> ·
+          Suspects: <strong class="has-text-white">{{ c.suspects.count }}</strong> ·
+          Evidence: <strong class="has-text-white">{{ c.evidence.count }}</strong> ·
+          Timeline: <strong class="has-text-white">{{ c.timeline.count }}</strong>
+        </p>
+        <div class="buttons">
+          <a class="button is-small is-light" href="{% url 'case_detail' c.id %}">Edit / Add Clues</a>
+          {% if c.is_published %}
+            <a class="button is-small is-gold" href="{% url 'create_room' %}?case={{ c.id }}">Launch Room</a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  {% empty %}
+    <div class="column is-12">
+      <div class="cc-card">
+        <p>No cases found. Click <strong>Load Built-in Cases</strong> or create your own case!</p>
+      </div>
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}

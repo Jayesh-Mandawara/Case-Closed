@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Create Case{% endblock %}
+{% block content %}
+<div class="columns is-centered">
+  <div class="column is-8">
+    <div class="cc-card cc-gold-border">
+      <span class="cc-badge-red mb-2">NEW CASE FILE</span>
+      <h2 class="title is-3 has-text-white mt-2">Create Crime Mystery</h2>
+      <form method="post">
+        {% csrf_token %}
+        {% for field in form %}
+          <div class="field">
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% if field.help_text %}
+              <span class="helptext">{{ field.help_text }}</span>
+            {% endif %}
+            {% if field.errors %}
+              <p class="help is-danger">{{ field.errors|striptags }}</p>
+            {% endif %}
+          </div>
+        {% endfor %}
+        <div class="buttons mt-4">
+          <button class="button is-gold" type="submit">Save Case & Add Suspects</button>
+          <a class="button is-light is-outlined" href="{% url 'case_list' %}">Cancel</a>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Join Room{% endblock %}
+{% block content %}
+<div class="columns is-centered">
+  <div class="column is-6">
+    <div class="cc-card cc-gold-border">
+      <span class="cc-badge-gold mb-2">ENTER INVESTIGATION</span>
+      <h2 class="title is-3 has-text-white mt-2">Join a Game Room</h2>
+
+      {% if preview_room %}
+        <div class="cc-card-elevated mb-4">
+          <p class="cc-badge-green mb-1">ROOM {{ preview_room.room_code }} FOUND</p>
+          <p class="has-text-white"><strong>{{ preview_room.case.title }}</strong></p>
+          <p class="is-size-7" style="color: var(--cc-muted);">Mode: {{ preview_room.get_mode_display }} · Host: {{ preview_room.host.username }}</p>
+        </div>
+      {% endif %}
+
+      <form method="post">
+        {% csrf_token %}
+        <div class="field">
+          <label for="{{ form.room_code.id_for_label }}">{{ form.room_code.label }}</label>
+          {{ form.room_code }}
+        </div>
+        <div class="field">
+          <label for="{{ form.nickname.id_for_label }}">{{ form.nickname.label }}</label>
+          {{ form.nickname }}
+        </div>
+
+        {% if not preview_room or preview_room.mode == 'TEAM' %}
+          <div class="cc-card-elevated mb-4">
+            <p class="is-size-7 mb-2" style="color: var(--cc-gold);"><strong>Team Selection (required only for Team Mode rooms)</strong></p>
+            {% if existing_teams %}
+              <div class="field">
+                <label for="existing_team_id">Join an Existing Team</label>
+                <select name="existing_team_id" id="existing_team_id">
+                  <option value="">-- Create a new team below --</option>
+                  {% for t in existing_teams %}
+                    <option value="{{ t.id }}">{{ t.name }} ({{ t.members.count }} detectives)</option>
+                  {% endfor %}
+                </select>
+              </div>
+            {% endif %}
+            <div class="field">
+              <label for="{{ form.team_name.id_for_label }}">Or Create New Team Name</label>
+              {{ form.team_name }}
+            </div>
+          </div>
+        {% endif %}
+
+        <button class="button is-gold is-fullwidth" type="submit">Join Classroom Lobby</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

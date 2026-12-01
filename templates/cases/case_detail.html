@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}{{ case.title }}{% endblock %}
+{% block content %}
+<div class="cc-card cc-gold-border mb-5">
+  <div class="is-flex is-justify-content-space-between is-align-items-center is-flex-wrap-wrap">
+    <div>
+      <span class="cc-badge-red">CASE FILE EDITOR</span>
+      <h1 class="title is-3 has-text-white mt-2">{{ case.title }}</h1>
+      <p style="color: var(--cc-muted);">Victim: {{ case.victim_name }} · {{ case.location }} · {{ case.incident_time }}</p>
+    </div>
+    <div class="buttons mt-2">
+      <form method="post" style="margin:0;">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="toggle_publish">
+        <button class="button {% if case.is_published %}is-warning{% else %}is-success{% endif %}" type="submit">
+          {% if case.is_published %}Unpublish Case{% else %}Publish Case{% endif %}
+        </button>
+      </form>
+      {% if case.is_published %}
+        <a class="button is-gold" href="{% url 'create_room' %}?case={{ case.id }}">Launch Game Room</a>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="columns is-multiline">
+  <!-- Suspects -->
+  <div class="column is-6">
+    <div class="cc-card mb-4">
+      <h3 class="title is-5 has-text-white">Suspects ({{ suspects.count }})</h3>
+      {% for s in suspects %}
+        <div class="cc-card-elevated mb-2">
+          <div class="is-flex is-justify-content-space-between">
+            <strong class="has-text-white">{{ s.name }} ({{ s.role_title }})</strong>
+            {% if s.is_culprit %}<span class="cc-badge-red">CULPRIT</span>{% endif %}
+          </div>
+          <p class="is-size-7 mt-1" style="color: var(--cc-muted);">Alibi: {{ s.alibi }}</p>
+        </div>
+      {% empty %}
+        <p style="color: var(--cc-muted);">No suspects added yet.</p>
+      {% endfor %}
+      <hr style="background-color: var(--cc-border);">
+      <h4 class="title is-6" style="color: var(--cc-gold);">Add Suspect</h4>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="add_suspect">
+        {{ suspect_form.as_p }}
+        <button class="button is-small is-gold mt-3" type="submit">Add Suspect</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Evidence + Timeline -->
+  <div class="column is-6">
+    <div class="cc-card mb-4">
+      <h3 class="title is-5 has-text-white">Evidence ({{ evidences.count }})</h3>
+      {% for ev in evidences %}
+        <div class="cc-card-elevated mb-2">
+          <div class="is-flex is-justify-content-space-between">
+            <strong class="has-text-white">{{ ev.title }}</strong>
+            <span class="cc-badge-gold">Wave {{ ev.unlock_order }} · {{ ev.points_value }} pts</span>
+          </div>
+          <p class="is-size-7 mt-1" style="color: var(--cc-muted);">{{ ev.description|truncatewords:22 }}</p>
+        </div>
+      {% empty %}
+        <p style="color: var(--cc-muted);">No evidence yet.</p>
+      {% endfor %}
+      <hr style="background-color: var(--cc-border);">
+      <h4 class="title is-6" style="color: var(--cc-gold);">Add Evidence</h4>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="add_evidence">
+        {{ evidence_form.as_p }}
+        <button class="button is-small is-gold mt-3" type="submit">Add Evidence</button>
+      </form>
+    </div>
+
+    <div class="cc-card">
+      <h3 class="title is-5 has-text-white">Timeline Events ({{ timeline_events.count }})</h3>
+      {% for te in timeline_events %}
+        <div class="cc-card-elevated mb-2">
+          <strong style="color: var(--cc-gold);">#{{ te.correct_order }} · {{ te.event_time }}</strong> —
+          <strong class="has-text-white">{{ te.title }}</strong>
+        </div>
+      {% empty %}
+        <p style="color: var(--cc-muted);">No timeline events yet.</p>
+      {% endfor %}
+      <hr style="background-color: var(--cc-border);">
+      <h4 class="title is-6" style="color: var(--cc-gold);">Add Timeline Event</h4>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="add_timeline">
+        {{ timeline_form.as_p }}
+        <button class="button is-small is-gold mt-3" type="submit">Add Timeline Event</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

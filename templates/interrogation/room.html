@@ -1,0 +1,172 @@
+{% extends "base.html" %}
+{% block title %}Interrogate {{ suspect.name }} · {{ room.room_code }}{% endblock %}
+{% block content %}
+<div class="columns is-multiline">
+  <div class="column is-4">
+    <div class="cc-card cc-gold-border mb-4">
+      <span class="cc-badge-red mb-2">SUBJECT UNDER QUESTIONING</span>
+      <h2 class="title is-4 has-text-white mt-2">{{ suspect.name }}</h2>
+      <p class="is-size-7 mb-2" style="color: var(--cc-gold);">{{ suspect.role_title }}</p>
+      <p class="is-size-7 mb-3" style="color: var(--cc-muted);">{{ suspect.description }}</p>
+      <div class="cc-card-elevated mb-3">
+        <p class="is-size-7"><strong>Recorded Alibi:</strong><br>"{{ suspect.alibi }}"</p>
+      </div>
+      <p class="is-size-7" style="color: var(--cc-muted);">
+        Remaining Questions: <strong id="remainingCount" class="has-text-white">{{ remaining_questions }}</strong>
+      </p>
+      <div class="buttons mt-4">
+        <a class="button is-small is-light is-fullwidth" href="{% url 'interrogation_hub' room.room_code %}">Switch Suspect</a>
+        <a class="button is-small is-dark is-fullwidth" href="{% url 'game_view' room.room_code %}">Back to Case Hub</a>
+      </div>
+    </div>
+
+    <div class="cc-card">
+      <p class="is-size-7 mb-2" style="color: var(--cc-gold);"><strong>Other Suspects</strong></p>
+      {% for s in all_suspects %}
+        <a class="button is-small is-fullwidth mb-2 {% if s.id == suspect.id %}is-gold{% else %}is-dark{% endif %}"
+           href="{% url 'interrogate_suspect' room.room_code s.id %}">
+          {{ s.name }}
+        </a>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="column is-8">
+    <div class="cc-card">
+      <div class="is-flex is-justify-content-space-between is-align-items-center mb-3">
+        <h3 class="title is-5 has-text-white mb-0">Live Transcript · {{ suspect.name }}</h3>
+        {% if participant %}
+          <span class="cc-badge-gold">Score: <span id="liveScore">{{ participant.score }}</span> pts</span>
+        {% endif %}
+      </div>
+
+      <div id="chatBox" class="cc-chat-box mb-3">
+        {% if chat_messages %}
+          {% for msg in chat_messages %}
+            <div class="cc-msg {% if msg.sender == 'PLAYER' %}cc-msg-player{% else %}cc-msg-suspect{% endif %}">
+              <p class="is-size-7 mb-1" style="color: var(--cc-gold);">
+                <strong>{% if msg.sender == 'PLAYER' %}You (Detective){% else %}{{ suspect.name }}{% endif %}</strong>
+              </p>
+              <p class="is-size-7" style="white-space: pre-wrap;">{{ msg.message }}</p>
+            </div>
+          {% endfor %}
+        {% else %}
+          <p id="emptyPrompt" class="is-size-7" style="color: var(--cc-muted);">
+            Interrogation recording started. Ask {{ suspect.name }} a pointed question about their alibi, timeline, or relationship to the victim.
+          </p>
+        {% endif %}
+      </div>
+
+      {% if participant %}
+        <div class="mb-3">
+          <p class="is-size-7 mb-2" style="color: var(--cc-muted);">Quick detective prompts:</p>
+          <div class="buttons are-small">
+            {% for q in suggested_questions %}
+              <button type="button" class="button is-dark" onclick="fillQuestion('{{ q|escapejs }}')">{{ q }}</button>
+            {% endfor %}
+          </div>
+        </div>
+
+        <div id="chatError" class="notification is-danger is-light is-hidden mb-3"></div>
+
+        <form id="askForm" class="field has-addons">
+          {% csrf_token %}
+          <div class="control is-expanded">
+            <input id="questionInput" class="input" type="text" maxlength="400"
+              placeholder="Ask {{ suspect.name }} a question..." required>
+          </div>
+          <div class="control">
+            <button id="sendBtn" class="button is-gold" type="submit">Ask Suspect</button>
+          </div>
+        </form>
+      {% else %}
+        <div class="notification is-info is-light">
+          Host preview mode — join as a student detective to question suspects.
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const chatBox = document.getElementById('chatBox');
+  if (chatBox) chatBox.scrollTop = chatBox.scrollHeight;
+
+  function fillQuestion(text) {
+    const input = document.getElementById('questionInput');
+    if (input) {
+      input.value = text;
+      input.focus();
+    }
+  }
+
+  function appendMsg(senderLabel, text, isPlayer) {
+    const empty = document.getElementById('emptyPrompt');
+    if (empty) empty.remove();
+
+    const wrapper = document.createElement('div');
+    wrapper.className = 'cc-msg ' + (isPlayer ? 'cc-msg-player' : 'cc-msg-suspect');
+    const title = document.createElement('p');
+    title.className = 'is-size-7 mb-1';
+    title.style.color = 'var(--cc-gold)';
+    title.innerHTML = `<strong>${senderLabel}</strong>`;
+    const body = document.createElement('p');
+    body.className = 'is-size-7';
+    body.style.whiteSpace = 'pre-wrap';
+    body.textContent = text;
+    wrapper.appendChild(title);
+    wrapper.appendChild(body);
+    chatBox.appendChild(wrapper);
+    chatBox.scrollTop = chatBox.scrollHeight;
+  }
+
+  const askForm = document.getElementById('askForm');
+  if (askForm) {
+    askForm.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const input = document.getElementById('questionInput');
+      const sendBtn = document.getElementById('sendBtn');
+      const errBox = document.getElementById('chatError');
+      const question = input.value.trim();
+      if (!question) return;
+
+      errBox.classList.add('is-hidden');
+      sendBtn.classList.add('is-loading');
+      sendBtn.disabled = true;
+
+      try {
+        const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+        const res = await fetch("{% url 'ask_suspect_api' room.room_code suspect.id %}", {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': csrfToken
+          },
+          body: JSON.stringify({ question })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          errBox.textContent = data.error || 'Could not question suspect right now.';
+          errBox.classList.remove('is-hidden');
+        } else {
+          appendMsg('You (Detective)', data.player_message, true);
+          appendMsg('{{ suspect.name|escapejs }}', data.suspect_message, false);
+          input.value = '';
+          const remEl = document.getElementById('remainingCount');
+          if (remEl && data.remaining_questions !== undefined) remEl.textContent = data.remaining_questions;
+          const scoreEl = document.getElementById('liveScore');
+          if (scoreEl && data.new_score !== undefined) scoreEl.textContent = data.new_score;
+        }
+      } catch (err) {
+        errBox.textContent = 'Network error sending question.';
+        errBox.classList.remove('is-hidden');
+      } finally {
+        sendBtn.classList.remove('is-loading');
+        sendBtn.disabled = false;
+      }
+    });
+  }
+</script>
+{% endblock %}

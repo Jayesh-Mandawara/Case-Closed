@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% block title %}Live Leaderboard · {{ room.room_code }}{% endblock %}
+{% block content %}
+<div class="is-flex is-justify-content-space-between is-align-items-center mb-4">
+  <div>
+    <span class="cc-badge-gold">PROJECTOR MODE · ROOM {{ room.room_code }}</span>
+    <h1 class="title is-3 has-text-white mt-2">Live Detective Standings</h1>
+  </div>
+  <div class="buttons">
+    <a class="button is-light" href="{% url 'game_view' room.room_code %}">Back to Case Hub</a>
+    {% if room.is_revealed or is_host %}
+      <a class="button is-crimson" href="{% url 'results_view' room.room_code %}">Case Reveal</a>
+    {% endif %}
+  </div>
+</div>
+
+<div class="columns is-multiline">
+  <div class="column is-6">
+    <div class="cc-card cc-gold-border">
+      <h3 class="title is-5 has-text-white">Score Distribution</h3>
+      <canvas id="leaderboardChart" height="240"></canvas>
+    </div>
+  </div>
+
+  <div class="column is-6">
+    {% if room.mode == 'TEAM' %}
+      <div class="cc-card mb-4">
+        <h3 class="title is-5 has-text-white">Team Rankings</h3>
+        <table class="table is-fullwidth cc-table">
+          <thead><tr><th>Rank</th><th>Team</th><th>Members</th><th>Score</th></tr></thead>
+          <tbody id="teamStandings">
+            {% for t in leaderboard.teams %}
+              <tr>
+                <td>#{{ t.rank }}</td>
+                <td><strong class="has-text-white">{{ t.name }}</strong></td>
+                <td>{{ t.member_count }}</td>
+                <td><strong style="color: var(--cc-gold);">{{ t.score }} pts</strong></td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="4" style="color: var(--cc-muted);">No teams yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
+
+    <div class="cc-card">
+      <h3 class="title is-5 has-text-white">Individual Detective Rankings</h3>
+      <table class="table is-fullwidth cc-table">
+        <thead><tr><th>Rank</th><th>Detective</th><th>Team</th><th>Score</th></tr></thead>
+        <tbody id="individualStandings">
+          {% for row in leaderboard.individuals %}
+            <tr>
+              <td>#{{ row.rank }}</td>
+              <td><strong class="has-text-white">{{ row.nickname }}</strong></td>
+              <td>{{ row.team|default:"—" }}</td>
+              <td><strong style="color: var(--cc-gold);">{{ row.score }} pts</strong></td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="4" style="color: var(--cc-muted);">No detectives yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const ctx = document.getElementById('leaderboardChart').getContext('2d');
+  let chart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: [{% for r in leaderboard.individuals|slice:":10" %}"{{ r.nickname|escapejs }}"{% if not forloop.last %},{% endif %}{% endfor %}],
+      datasets: [{
+        label: 'Detective Score',
+        data: [{% for r in leaderboard.individuals|slice:":10" %}{{ r.score }}{% if not forloop.last %},{% endif %}{% endfor %}],
+        backgroundColor: '#C9A45C',
+        borderRadius: 6
+      }]
+    },
+    options: {
+      indexAxis: 'y',
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: '#94A3B8' }, grid: { color: '#293449' } },
+        y: { ticks: { color: '#E5E7EB' }, grid: { display: false } }
+      }
+    }
+  });
+
+  async function refreshLeaderboard() {
+    try {
+      const res = await fetch("{% url 'game_state_api' room.room_code %}");
+      if (!res.ok) return;
+      const data = await res.json();
+      const rows = data.leaderboard.individuals || [];
+      document.getElementById('individualStandings').innerHTML = rows.map(r => `
+        <tr>
+          <td>#${r.rank}</td>
+          <td><strong class="has-text-white">${r.nickname}</strong></td>
+          <td>${r.team || '—'}</td>
+          <td><strong style="color: var(--cc-gold);">${r.score} pts</strong></td>
+        </tr>
+      `).join('');
+
+      const teamBody = document.getElementById('teamStandings');
+      if (teamBody && data.leaderboard.teams) {
+        teamBody.innerHTML = data.leaderboard.teams.map(t => `
+          <tr>
+            <td>#${t.rank}</td>
+            <td><strong class="has-text-white">${t.name}</strong></td>
+            <td>${t.member_count}</td>
+            <td><strong style="color: var(--cc-gold);">${t.score} pts</strong></td>
+          </tr>
+        `).join('');
+      }
+
+      const top = rows.slice(0, 10);
+      chart.data.labels = top.map(r => r.nickname);
+      chart.data.datasets[0].data = top.map(r => r.score);
+      chart.update();
+    } catch (e) {}
+  }
+
+  CaseClosedWS.connectRoom("{{ room.room_code }}", function (ev) {
+    if (ev.type === "case_revealed") {
+      window.location.href = "{% url 'results_view' room.room_code %}";
+    } else {
+      refreshLeaderboard();
+    }
+  });
+  setInterval(refreshLeaderboard, 4000);
+</script>
+{% endblock %}

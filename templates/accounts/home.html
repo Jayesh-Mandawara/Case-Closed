@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block title %}The Case Files{% endblock %}
+{% block content %}
+<main class="cc-home">
+  <section class="cc-hero">
+    <div class="cc-hero-copy">
+      <div class="cc-eyebrow"><span class="cc-live-dot"></span> THE CITY IS FULL OF SECRETS</div>
+      <h1>Every clue<br>has a <em>shadow.</em></h1>
+      <p class="cc-hero-lede">
+        Step into the evidence room. Read the files, connect the dots, question every alibi,
+        and decide who’s lying. The next great detective story is yours to solve.
+      </p>
+      <div class="buttons mt-5">
+        <a class="button is-gold is-medium" href="{% url 'case_catalog' %}">Explore the case files <span aria-hidden="true">→</span></a>
+        {% if request.user.is_authenticated %}
+          <a class="button is-light is-outlined is-medium" href="{% url 'dashboard' %}">Open your dossier</a>
+        {% else %}
+          <a class="button is-light is-outlined is-medium" href="{% url 'register' %}">Create a free detective account</a>
+        {% endif %}
+      </div>
+      <div class="cc-hero-proof">
+        <span><strong>{{ case_count }}</strong> open case files</span>
+        <span><strong>YOUR</strong> theory decides the ending</span>
+        <span><strong>NO HOST</strong> needed for solo cases</span>
+      </div>
+    </div>
+    <div class="cc-hero-board" aria-label="Illustration of clues connected on a detective's cork board">
+      <div class="cc-board-stamp">EVIDENCE<br>BOARD <span>● ACTIVE</span></div>
+      <div class="cc-thread cc-thread-one"></div>
+      <div class="cc-thread cc-thread-two"></div>
+      <article class="cc-board-note cc-note-report">
+        <span class="cc-note-icon">⌕</span>
+        <small>FORENSIC REPORT · 09:42 PM</small>
+        <strong>One detail doesn't fit.</strong>
+        <i>Trace sample #04</i>
+      </article>
+      <article class="cc-board-note cc-note-suspect">
+        <div class="cc-suspect-silhouette">?</div>
+        <small>PERSON OF INTEREST</small>
+        <strong>Someone is lying.</strong>
+      </article>
+      <article class="cc-board-note cc-note-photo">
+        <div class="cc-photo-scene"><span>NO. 17</span></div>
+        <small>SCENE PHOTOGRAPH</small>
+        <strong>Blackwood Mansion</strong>
+      </article>
+      <div class="cc-board-pin cc-pin-one"></div>
+      <div class="cc-board-pin cc-pin-two"></div>
+      <div class="cc-board-coordinates">FIELD NOTES / 01—05 / CLASSIFIED</div>
+    </div>
+  </section>
+
+  <section class="cc-home-strip" aria-label="How investigations work">
+    <div><span>01</span><strong>Open a case file</strong><small>Browse every mystery before you begin.</small></div>
+    <div><span>02</span><strong>Build your theory</strong><small>Move clues, inspect suspects, spot the lie.</small></div>
+    <div><span>03</span><strong>Deliver your verdict</strong><small>Sign in to save your case history and score.</small></div>
+  </section>
+
+  <section class="cc-section-block">
+    <div class="cc-section-heading">
+      <div><span class="cc-eyebrow">THE ARCHIVE IS OPEN</span><h2>Choose your first case.</h2></div>
+      <a class="cc-text-link" href="{% url 'case_catalog' %}">View all files <span aria-hidden="true">↗</span></a>
+    </div>
+    <div class="columns is-multiline">
+      {% for case in featured_cases %}
+        <div class="column is-4">
+          <article class="cc-case-card">
+            <div class="cc-case-art cc-case-art-{{ forloop.counter }}">
+              <span class="cc-case-art-label">CASE FILE // {{ forloop.counter|stringformat:"02d" }}</span>
+              <span class="cc-case-art-mark" aria-hidden="true">{% if forloop.counter == 1 %}◉{% elif forloop.counter == 2 %}⌘{% else %}✳{% endif %}</span>
+              <span class="cc-difficulty">{{ case.get_difficulty_display }}</span>
+            </div>
+            <div class="cc-case-card-body">
+              <p class="cc-case-kicker">{{ case.location }}</p>
+              <h3>{{ case.title }}</h3>
+              <p class="cc-case-description">{{ case.description|truncatewords:24 }}</p>
+              <div class="cc-case-meta"><span>VICTIM</span><strong>{{ case.victim_name }}</strong></div>
+              <a class="button is-gold is-fullwidth mt-4" href="{% url 'case_preview' case.slug %}">Open case file <span aria-hidden="true">→</span></a>
+            </div>
+          </article>
+        </div>
+      {% empty %}
+        <div class="column"><div class="cc-empty-state">No public cases yet. Check back soon—the archive is being prepared.</div></div>
+      {% endfor %}
+    </div>
+  </section>
+
+  {% if solved_cases %}
+    <section class="cc-section-block cc-history-preview">
+      <div class="cc-section-heading">
+        <div><span class="cc-eyebrow">BACK IN YOUR FILES</span><h2>Cases you’ve closed.</h2></div>
+        <a class="cc-text-link" href="{% url 'dashboard' %}">Full detective dossier ↗</a>
+      </div>
+      <div class="columns is-multiline">
+        {% for attempt in solved_cases %}
+          <div class="column is-4">
+            <a class="cc-history-card" href="{% url 'solo_case_result' attempt.case.slug %}">
+              <span class="cc-history-score">{{ attempt.score }} XP</span>
+              <span class="cc-case-kicker">CASE DEBRIEF · {{ attempt.completed_at|date:"M j, Y" }}</span>
+              <strong>{{ attempt.case.title }}</strong>
+              <span>{% if attempt.is_solved %}Case solved{% else %}Verdict recorded{% endif %} · Open your debrief →</span>
+            </a>
+          </div>
+        {% endfor %}
+      </div>
+    </section>
+  {% endif %}
+
+  <section class="cc-home-bottom">
+    <div class="cc-home-quote">
+      <span class="cc-eyebrow">THE RULE OF EVERY GOOD INVESTIGATION</span>
+      <p>“A convincing alibi is just a story.<br><em>Evidence is what makes it true.</em>”</p>
+      <a class="button is-gold" href="{% url 'case_catalog' %}">Find the contradiction</a>
+    </div>
+    <div class="cc-mini-leaderboard">
+      <div class="cc-section-heading">
+        <div><span class="cc-eyebrow">THE SHARPEST MINDS</span><h2>Top detectives</h2></div>
+        <a class="cc-text-link" href="{% url 'global_leaderboard' %}">Full board ↗</a>
+      </div>
+      {% for detective in leaders %}
+        <div class="cc-mini-rank"><span class="cc-rank-number">{{ forloop.counter|stringformat:"02d" }}</span><strong>{{ detective.username }}</strong><span>{{ detective.total_xp }} XP</span></div>
+      {% empty %}
+        <p class="cc-muted-copy">Your name could be first on the board. Solve a case to earn your first XP.</p>
+      {% endfor %}
+    </div>
+  </section>
+</main>
+{% endblock %}

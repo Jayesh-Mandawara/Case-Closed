@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}Case Reveal · {{ room.room_code }}{% endblock %}
+{% block content %}
+<div class="cc-card cc-classified mb-5">
+  <span class="cc-badge-red mb-2">OFFICIAL CASE REVEAL · CASE CLOSED</span>
+  <h1 class="title is-2 has-text-white mt-2">
+    The Culprit Was: <span style="color: var(--cc-gold);">{{ culprit.name|default:"Unknown" }}</span>
+  </h1>
+  <p class="mb-3">
+    <strong>Murder Weapon:</strong> <span style="color: var(--cc-gold);">{{ room.case.correct_weapon }}</span> &nbsp;|&nbsp;
+    <strong>True Motive:</strong> <span style="color: var(--cc-gold);">{{ room.case.motive }}</span>
+  </p>
+  <div class="cc-card-elevated">
+    <p style="line-height: 1.7;">{{ room.case.solution }}</p>
+  </div>
+</div>
+
+{% if my_accusation %}
+  <div class="cc-card mb-5 {% if my_accusation.is_correct_culprit %}cc-gold-border{% else %}cc-classified{% endif %}">
+    <h3 class="title is-5 has-text-white">Your Final Verdict</h3>
+    <p>
+      You accused <strong>{{ my_accusation.suspect.name }}</strong>
+      {% if my_accusation.is_correct_culprit %}
+        <span class="cc-badge-green ml-2">CORRECT CULPRIT!</span>
+      {% else %}
+        <span class="cc-badge-red ml-2">INCORRECT CULPRIT</span>
+      {% endif %}
+    </p>
+    <p class="mt-2">Total Accusation Points Earned: <strong style="color: var(--cc-gold);">+{{ my_accusation.points_earned }} pts</strong> · Final Score: <strong>{{ participant.score }} pts</strong></p>
+  </div>
+{% endif %}
+
+<div class="columns is-multiline">
+  <div class="column is-6">
+    <div class="cc-card">
+      <h3 class="title is-5 has-text-white">Suspect Elimination Breakdown</h3>
+      {% for s in all_suspects %}
+        <div class="cc-card-elevated mb-3">
+          <div class="is-flex is-justify-content-space-between">
+            <strong class="has-text-white">{{ s.name }} ({{ s.role_title }})</strong>
+            {% if s.is_culprit %}
+              <span class="cc-badge-red">GUILTY</span>
+            {% else %}
+              <span class="cc-badge-green">ELIMINATED</span>
+            {% endif %}
+          </div>
+          <p class="is-size-7 mt-2" style="color: var(--cc-muted);">{{ s.elimination_reason|default:s.alibi }}</p>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="column is-6">
+    <div class="cc-card cc-gold-border">
+      <h3 class="title is-5 has-text-white">Final Classroom Leaderboard</h3>
+      {% if room.mode == 'TEAM' and leaderboard.teams %}
+        <h4 class="title is-6" style="color: var(--cc-gold);">Top Teams</h4>
+        <table class="table is-fullwidth cc-table mb-4">
+          <thead><tr><th>Rank</th><th>Team</th><th>Score</th></tr></thead>
+          <tbody>
+            {% for t in leaderboard.teams %}
+              <tr>
+                <td>#{{ t.rank }}</td>
+                <td><strong class="has-text-white">{{ t.name }}</strong></td>
+                <td><strong style="color: var(--cc-gold);">{{ t.score }} pts</strong></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% endif %}
+
+      <h4 class="title is-6" style="color: var(--cc-gold);">Top Detectives</h4>
+      <table class="table is-fullwidth cc-table">
+        <thead><tr><th>Rank</th><th>Detective</th><th>Score</th></tr></thead>
+        <tbody>
+          {% for row in leaderboard.individuals %}
+            <tr>
+              <td>#{{ row.rank }}</td>
+              <td><strong class="has-text-white">{{ row.nickname }}</strong></td>
+              <td><strong style="color: var(--cc-gold);">{{ row.score }} pts</strong></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <a class="button is-gold mt-3" href="{% url 'dashboard' %}">Return to Dashboard</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

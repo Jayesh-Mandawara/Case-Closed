@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Accusation Sealed · {{ room.room_code }}{% endblock %}
+{% block content %}
+<div class="columns is-centered">
+  <div class="column is-7">
+    <div class="cc-card cc-gold-border has-text-centered">
+      <span class="cc-badge-red mb-3">CASE VAULT SEALED</span>
+      <h1 class="title is-3 has-text-white mt-2">Your Accusation Is Locked In</h1>
+      {% if my_accusation %}
+        <div class="cc-card-elevated my-4 has-text-left">
+          <p><strong>Accused Suspect:</strong> <span style="color: var(--cc-gold);">{{ my_accusation.suspect.name }}</span></p>
+          <p><strong>Weapon:</strong> {{ my_accusation.weapon }}</p>
+          <p><strong>Motive:</strong> {{ my_accusation.motive }}</p>
+          <p class="mt-2 is-size-7" style="color: var(--cc-muted);"><strong>Your Reasoning:</strong> {{ my_accusation.explanation }}</p>
+        </div>
+      {% endif %}
+      <p class="mb-4" style="color: var(--cc-muted);">
+        The true culprit remains classified until the Host clicks <strong>Reveal Solution</strong> on the projector.
+        This page will update automatically as soon as the reveal begins.
+      </p>
+      <div class="buttons is-centered">
+        <a class="button is-gold" href="{% url 'leaderboard_view' room.room_code %}">Watch Live Leaderboard</a>
+        <a class="button is-light is-outlined" href="{% url 'game_view' room.room_code %}">Back to Case Hub</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  async function checkReveal() {
+    try {
+      const res = await fetch("{% url 'game_state_api' room.room_code %}");
+      if (res.ok) {
+        const data = await res.json();
+        if (data.is_revealed) window.location.reload();
+      }
+    } catch (e) {}
+  }
+  CaseClosedWS.connectRoom("{{ room.room_code }}", function (ev) {
+    if (ev.type === "case_revealed") window.location.reload();
+  });
+  setInterval(checkReveal, 3000);
+</script>
+{% endblock %}

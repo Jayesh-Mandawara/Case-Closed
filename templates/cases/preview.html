@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}{{ case.title }} · Case File{% endblock %}
+{% block content %}
+<a class="cc-back-link" href="{% url 'case_catalog' %}">← Back to the archive</a>
+<section class="cc-file-cover">
+  <div class="cc-file-cover-art">
+    <span class="cc-eyebrow">BUREAU FILE · {{ case.get_difficulty_display|upper }}</span>
+    <div class="cc-file-symbol" aria-hidden="true">CASE<br><b>?</b></div>
+    <span class="cc-file-stamp">OPEN<br>INVESTIGATION</span>
+  </div>
+  <div class="cc-file-cover-copy">
+    <span class="cc-eyebrow">THE DOSSIER</span>
+    <h1>{{ case.title }}</h1>
+    <p class="cc-file-brief">{{ case.description }}</p>
+    <div class="cc-file-facts">
+      <div><small>VICTIM</small><strong>{{ case.victim_name }}</strong></div>
+      <div><small>LOCATION</small><strong>{{ case.location }}</strong></div>
+      <div><small>TIME WINDOW</small><strong>{{ case.incident_time }}</strong></div>
+      <div><small>CASE MATERIAL</small><strong>{{ suspects|length }} people · {{ evidence_count }} clues</strong></div>
+    </div>
+    <div class="cc-file-action">
+      {% if attempt and attempt.completed_at %}
+        <a class="button is-gold is-medium" href="{% url 'solo_case_result' case.slug %}">Review your verdict <span aria-hidden="true">→</span></a>
+        <span class="cc-muted-copy">This case is already in your dossier.</span>
+      {% elif attempt %}
+        <a class="button is-gold is-medium" href="{% url 'solo_case_play' case.slug %}">Continue investigation <span aria-hidden="true">→</span></a>
+        <span class="cc-muted-copy">Your progress is ready when you are.</span>
+      {% else %}
+        <a class="button is-gold is-medium" href="{% url 'start_solo_case' case.slug %}">{% if request.user.is_authenticated %}Start solo investigation{% else %}Sign in to start investigating{% endif %} <span aria-hidden="true">→</span></a>
+        {% if not request.user.is_authenticated %}<span class="cc-muted-copy">Your case progress and score will be saved to your account.</span>{% endif %}
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+<section class="cc-suspect-section">
+  <div class="cc-section-heading">
+    <div><span class="cc-eyebrow">PEOPLE OF INTEREST</span><h2>Everyone has a story.</h2></div>
+    <span class="cc-muted-copy">{{ suspects|length }} dossiers · alibis not yet verified</span>
+  </div>
+  <div class="columns is-multiline">
+    {% for suspect in suspects %}
+      <div class="column is-6-tablet is-4-desktop">
+        <article class="cc-suspect-card">
+          {% if suspect.avatar %}
+            <img class="cc-suspect-avatar" src="{{ suspect.avatar.url }}" alt="Portrait of {{ suspect.name }}">
+          {% else %}
+            <div class="cc-suspect-avatar cc-avatar-placeholder">{{ suspect.name|first|upper }}</div>
+          {% endif %}
+          <div class="cc-suspect-copy">
+            <span class="cc-case-kicker">{{ suspect.role_title }}</span>
+            <h3>{{ suspect.name }}</h3>
+            <p>{{ suspect.description }}</p>
+            <blockquote>“{{ suspect.alibi }}”</blockquote>
+          </div>
+        </article>
+      </div>
+    {% empty %}
+      <div class="column"><p class="cc-muted-copy">No dossiers have been added to this case file yet.</p></div>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="cc-login-gate">
+  <span class="cc-eyebrow">YOUR MOVE, DETECTIVE</span>
+  <h2>Can you prove who did it?</h2>
+  <p>Inspect the evidence, connect clues to suspects on your investigation board, and submit your final theory. Sign in when you're ready—your case file will be waiting.</p>
+  {% if attempt and not attempt.completed_at %}
+    <a class="button is-gold" href="{% url 'solo_case_play' case.slug %}">Return to the evidence board</a>
+  {% elif not attempt %}
+    <a class="button is-gold" href="{% url 'start_solo_case' case.slug %}">Enter the investigation <span aria-hidden="true">→</span></a>
+  {% endif %}
+</section>
+{% endblock %}

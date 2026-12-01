@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Final Accusation · {{ room.room_code }}{% endblock %}
+{% block content %}
+<div class="columns is-centered">
+  <div class="column is-8">
+    <div class="cc-card cc-classified">
+      <div class="is-flex is-justify-content-space-between is-align-items-center mb-3">
+        <span class="cc-badge-red">FINAL ACCUSATION · ONE ATTEMPT ONLY</span>
+        <a class="button is-small is-light" href="{% url 'game_view' room.room_code %}">Back to Case Hub</a>
+      </div>
+      <h1 class="title is-3 has-text-white">Name the Real Culprit</h1>
+      <p class="mb-4" style="color: var(--cc-muted);">
+        Once submitted, your verdict is sealed in the case vault until the Host reveals the solution.
+        Correct suspect, weapon, motive, and speed all earn major bonus points.
+      </p>
+
+      <form method="post">
+        {% csrf_token %}
+        <div class="field">
+          <label for="suspect">Primary Suspect (The Murderer)</label>
+          <select name="suspect" id="suspect" required>
+            <option value="">-- Select Suspect --</option>
+            {% for s in suspects %}
+              <option value="{{ s.id }}">{{ s.name }} ({{ s.role_title }})</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="weapon">Murder Weapon</label>
+          <select name="weapon" id="weapon" required>
+            <option value="">-- Select Murder Weapon --</option>
+            {% for w in weapon_choices %}
+              <option value="{{ w }}">{{ w }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="motive">Primary Motive</label>
+          <select name="motive" id="motive" required>
+            <option value="">-- Select Motive --</option>
+            {% for m in motive_choices %}
+              <option value="{{ m }}">{{ m }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="explanation">Evidence-Backed Reasoning</label>
+          <textarea name="explanation" id="explanation" rows="4" required minlength="15"
+            placeholder="Explain which clues, alibi contradictions, and interrogation answers proved this suspect guilty..."></textarea>
+        </div>
+
+        <button class="button is-crimson is-medium is-fullwidth mt-4" type="submit"
+          onclick="return confirm('Submit your final accusation? This cannot be changed!')">
+          Seal Final Accusation
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

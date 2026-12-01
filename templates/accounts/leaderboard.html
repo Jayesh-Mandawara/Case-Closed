@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Detective Leaderboard{% endblock %}
+{% block content %}
+<header class="cc-page-hero cc-leaderboard-hero">
+  <span class="cc-eyebrow">THE BUREAU'S SHARPEST MINDS</span>
+  <h1>Reputation is<br><em>earned in the field.</em></h1>
+  <p>Every correct theory adds to your career XP. Your next case could move you up the board.</p>
+</header>
+
+{% if leaders %}
+  <section class="cc-leaderboard">
+    {% for detective in leaders %}
+      <article class="cc-leader-row {% if forloop.counter == 1 %}is-first{% elif forloop.counter == 2 %}is-second{% elif forloop.counter == 3 %}is-third{% endif %}">
+        <span class="cc-leader-rank">{% if forloop.counter == 1 %}♛{% else %}{{ forloop.counter|stringformat:"02d" }}{% endif %}</span>
+        <span class="cc-dashboard-monogram">{{ detective.username|first|upper }}</span>
+        <div class="cc-leader-person"><strong>{{ detective.username }}</strong><small>{{ detective.detective_rank }}</small></div>
+        <div class="cc-leader-xp"><strong>{{ detective.total_xp }}</strong><span>XP</span></div>
+      </article>
+    {% endfor %}
+  </section>
+{% else %}
+  <div class="cc-empty-state cc-empty-with-action">
+    <span class="cc-empty-icon" aria-hidden="true">♛</span>
+    <h2>The top spot is still open.</h2>
+    <p>Solve a case to put your name on the bureau leaderboard.</p>
+    <a class="button is-gold mt-3" href="{% url 'case_catalog' %}">Choose a case</a>
+  </div>
+{% endif %}
+{% endblock %}

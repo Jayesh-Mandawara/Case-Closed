@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}Game Studio{% endblock %}
+{% block content %}
+<header class="cc-host-hero mb-5">
+  <div>
+    <span class="cc-eyebrow">YOUR PRIVATE MULTIPLAYER STUDIO</span>
+    <h1>Set the scene.<br><em>Let them solve it.</em></h1>
+    <p>Pick a published mystery, choose individual or team scoring, then share a room link or QR code with friends who join as Student Detectives.</p>
+  </div>
+  <div class="cc-host-hero-actions">
+    {% if request.user.role == 'HOST' or request.user.is_staff %}
+      <a class="button is-light is-outlined" href="{% url 'case_list' %}">Manage cases</a>
+    {% endif %}
+    <a class="button is-gold is-medium" href="{% url 'create_room' %}">Create a game room <span aria-hidden="true">→</span></a>
+    <a class="cc-text-link" href="{% url 'case_catalog' %}">Play a case solo ↗</a>
+  </div>
+</header>
+
+<section class="cc-host-guide mb-5" aria-label="How hosting works">
+  <div class="cc-host-guide-heading">
+    <span class="cc-badge-gold">HOST FIELD GUIDE</span>
+    <h2>Your role: run the room, not the investigation.</h2>
+    <p>Hosts set the pace and reveal the solution. Student detectives collect evidence, question suspects, and submit verdicts.</p>
+  </div>
+  <div class="cc-host-steps">
+    <article><span>01</span><strong>Choose a case</strong><small>Use one of the published mysteries below.</small></article>
+    <article><span>02</span><strong>Invite the team</strong><small>Share the join link or display the room QR.</small></article>
+    <article><span>03</span><strong>Guide the session</strong><small>Start, pause, unlock clues, and reveal when ready.</small></article>
+  </div>
+</section>
+
+<div class="columns is-multiline cc-host-layout">
+  <div class="column is-12-tablet is-7-desktop">
+    <div class="cc-card cc-gold-border cc-host-rooms">
+      <div class="cc-section-heading">
+        <div><span class="cc-eyebrow">ROOM ARCHIVE</span><h2>Your game rooms</h2></div>
+        <span class="cc-muted-copy">{{ my_rooms|length }} room{{ my_rooms|length|pluralize }}</span>
+      </div>
+      {% if my_rooms %}
+        <div class="cc-table-wrap">
+          <table class="table is-fullwidth cc-table cc-host-room-table">
+            <thead>
+              <tr><th>Room</th><th>Case</th><th>Players</th><th>Status</th><th>Host controls</th></tr>
+            </thead>
+            <tbody>
+              {% for room in my_rooms %}
+                <tr>
+                  <td><strong class="cc-room-table-code">{{ room.room_code }}</strong><span class="cc-room-table-mode">{{ room.get_mode_display }} mode</span></td>
+                  <td>{{ room.case.title }}</td>
+                  <td>{{ room.player_count }}</td>
+                  <td><span class="{% if room.status == 'COMPLETED' %}cc-badge-red{% else %}cc-badge-gold{% endif %}">{{ room.get_status_display }}</span></td>
+                  <td>
+                    <div class="buttons are-small cc-host-room-actions">
+                      <a class="button is-light is-outlined" href="{% url 'lobby' room.room_code %}">QR & lobby</a>
+                      {% if room.status != 'COMPLETED' %}
+                        <a class="button is-gold" href="{% url 'game_view' room.room_code %}">Controls</a>
+                        <a class="button is-crimson" href="{% url 'leaderboard_view' room.room_code %}">Projector</a>
+                        <form method="post" action="{% url 'host_control' room.room_code %}" onsubmit="return confirm('Close this room for all participants? The case and scores stay in your archive.');">
+                          {% csrf_token %}
+                          <input type="hidden" name="action" value="close">
+                          <button class="button is-danger is-outlined" type="submit">Close room</button>
+                        </form>
+                      {% elif room.is_revealed %}
+                        <a class="button is-gold" href="{% url 'results_view' room.room_code %}">View results</a>
+                      {% else %}
+                        <a class="button is-light is-outlined" href="{% url 'game_view' room.room_code %}">View archive</a>
+                      {% endif %}
+                    </div>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="cc-empty-state cc-empty-with-action">
+          <span class="cc-empty-icon" aria-hidden="true">⌕</span>
+          <h3>Your room archive is empty.</h3>
+          <p>Start a published case with friends and share the invite link or QR code.</p>
+          <a class="button is-gold mt-3" href="{% url 'create_room' %}">Create your first room</a>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="column is-12-tablet is-5-desktop">
+    <div class="cc-card cc-host-case-list">
+      <div class="cc-section-heading">
+        <div><span class="cc-eyebrow">READY TO INVESTIGATE</span><h2>Published cases</h2></div>
+      </div>
+      {% for c in published_cases %}
+        <article class="cc-host-case">
+          <div class="is-flex is-justify-content-space-between is-align-items-center">
+            <strong class="has-text-white">{{ c.title }}</strong>
+            <span class="cc-badge-gold">{{ c.difficulty }}</span>
+          </div>
+          <p class="is-size-7 mt-1 mb-3" style="color: var(--cc-muted);">Victim: {{ c.victim_name }} · {{ c.location }}</p>
+          <a class="button is-gold is-fullwidth" href="{% url 'create_room' %}?case={{ c.id }}">Set up this case <span aria-hidden="true">→</span></a>
+        </article>
+      {% empty %}
+        <p class="cc-muted-copy">No published cases are ready yet. Ask a managed host to publish a mystery.</p>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

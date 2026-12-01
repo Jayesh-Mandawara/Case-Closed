@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Evidence Locker · {{ room.room_code }}{% endblock %}
+{% block content %}
+<div class="is-flex is-justify-content-space-between is-align-items-center is-flex-wrap-wrap mb-4">
+  <div>
+    <span class="cc-badge-gold">FORENSIC ARCHIVE · ROOM {{ room.room_code }}</span>
+    <h1 class="title is-3 has-text-white mt-2">Evidence Locker</h1>
+  </div>
+  <div class="buttons">
+    {% if participant %}
+      <span class="cc-badge-gold mr-3">Your Score: {{ participant.score }} pts</span>
+    {% endif %}
+    <a class="button is-light" href="{% url 'game_view' room.room_code %}">Back to Case Hub</a>
+  </div>
+</div>
+
+{% if locked_count > 0 %}
+  <div class="notification is-dark" style="border: 1px solid var(--cc-gold);">
+    <strong style="color: var(--cc-gold);">{{ locked_count }} Classified Clue(s) Still Sealed:</strong>
+    The Host will unlock additional evidence waves as the investigation progresses.
+  </div>
+{% endif %}
+
+<div class="columns is-multiline">
+  {% for row in evidence_rows %}
+    {% with ev=row.item disc=row.discovery %}
+      <div class="column is-6">
+        <div class="cc-card {% if disc %}cc-gold-border{% endif %} h-100">
+          <div class="is-flex is-justify-content-space-between is-align-items-center mb-2">
+            <span class="cc-badge-gold">{{ ev.get_evidence_type_display }}</span>
+            <span class="is-size-7" style="color: var(--cc-gold);">Wave {{ ev.unlock_order }} · +{{ ev.points_value }} pts</span>
+          </div>
+          <h3 class="title is-4 has-text-white mt-2">{{ ev.title }}</h3>
+          <p class="mb-4" style="color: var(--cc-text); line-height: 1.6;">{{ ev.description }}</p>
+
+          {% if ev.media %}
+            <p class="mb-3"><a href="{{ ev.media.url }}" target="_blank" class="button is-small is-light">Inspect Attachment</a></p>
+          {% endif %}
+
+          {% if disc and disc.flagged_contradiction %}
+            {% if ev.is_contradiction %}
+              <div class="cc-card-elevated mb-3" style="border-left: 3px solid var(--cc-green);">
+                <strong style="color: #6ee7b7;">Contradiction Confirmed (+20 pts):</strong>
+                <p class="is-size-7 mt-1">{{ ev.contradiction_note }}</p>
+              </div>
+            {% else %}
+              <p class="is-size-7 mb-3" style="color: var(--cc-muted);">Analyzed: No direct alibi contradiction in this item.</p>
+            {% endif %}
+          {% endif %}
+
+          {% if participant %}
+            <div class="buttons">
+              {% if not disc %}
+                <form method="post" action="{% url 'collect_evidence' room.room_code ev.id %}" style="margin:0;">
+                  {% csrf_token %}
+                  <button class="button is-gold is-small" type="submit">Inspect & Log Clue (+{{ ev.points_value }} pts)</button>
+                </form>
+              {% else %}
+                <span class="cc-badge-green">LOGGED IN LOCKER</span>
+              {% endif %}
+
+              {% if not disc or not disc.flagged_contradiction %}
+                <form method="post" action="{% url 'flag_contradiction' room.room_code ev.id %}" style="margin:0;">
+                  {% csrf_token %}
+                  <button class="button is-crimson is-small" type="submit">Flag Alibi Contradiction (+20 / -5)</button>
+                </form>
+              {% endif %}
+            </div>
+          {% endif %}
+        </div>
+      </div>
+    {% endwith %}
+  {% empty %}
+    <div class="column is-12">
+      <div class="cc-card"><p>No evidence unlocked yet.</p></div>
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}

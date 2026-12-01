@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Interrogation Hub · {{ room.room_code }}{% endblock %}
+{% block content %}
+<div class="is-flex is-justify-content-space-between is-align-items-center is-flex-wrap-wrap mb-4">
+  <div>
+    <span class="cc-badge-gold">GEMINI AI INTERROGATION UNIT</span>
+    <h1 class="title is-3 has-text-white mt-2">Select a Suspect to Question</h1>
+    <p style="color: var(--cc-muted);">Each suspect responds strictly in character based on their alibi and hidden knowledge. (+15 pts first time questioning each suspect)</p>
+  </div>
+  <a class="button is-light" href="{% url 'game_view' room.room_code %}">Back to Case Hub</a>
+</div>
+
+<div class="columns is-multiline">
+  {% for row in suspect_rows %}
+    {% with s=row.suspect %}
+      <div class="column is-6">
+        <div class="cc-card cc-gold-border h-100">
+          <div class="is-flex is-justify-content-space-between is-align-items-center mb-2">
+            <span class="cc-badge-gold">{{ s.role_title }}</span>
+            <span class="is-size-7" style="color: var(--cc-muted);">Questions asked: <strong class="has-text-white">{{ row.question_count }}</strong></span>
+          </div>
+          <h3 class="title is-4 has-text-white mt-2">{{ s.name }}</h3>
+          <p class="is-size-7 mb-2" style="color: var(--cc-muted);">{{ s.description }}</p>
+          <div class="cc-card-elevated mb-3">
+            <p class="is-size-7"><strong>Official Alibi:</strong> "{{ s.alibi }}"</p>
+          </div>
+          <a class="button is-gold is-fullwidth" href="{% url 'interrogate_suspect' room.room_code s.id %}">
+            Open Interrogation Room
+          </a>
+        </div>
+      </div>
+    {% endwith %}
+  {% endfor %}
+</div>
+{% endblock %}

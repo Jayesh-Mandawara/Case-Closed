@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Case Archive{% endblock %}
+{% block content %}
+<header class="cc-page-hero">
+  <span class="cc-eyebrow">BUREAU ARCHIVE · {{ cases|length }} AVAILABLE FILES</span>
+  <h1>Every mystery starts<br>with a <em>question.</em></h1>
+  <p>Browse the open files. Read the brief, meet the people involved, then decide whether you can find the truth. You can inspect a case before signing in; your account is only needed when you start investigating.</p>
+</header>
+
+<div class="columns is-multiline">
+  {% for case in cases %}
+    <div class="column is-6-tablet is-4-desktop">
+      <article class="cc-case-card">
+        <div class="cc-case-art cc-case-art-{{ forloop.counter }}">
+          <span class="cc-case-art-label">CLASSIFIED // {{ forloop.counter|stringformat:"02d" }}</span>
+          <span class="cc-case-art-mark" aria-hidden="true">{% if forloop.counter|divisibleby:3 %}✳{% elif forloop.counter|divisibleby:2 %}⌘{% else %}◉{% endif %}</span>
+          <span class="cc-difficulty">{{ case.get_difficulty_display }}</span>
+        </div>
+        <div class="cc-case-card-body">
+          <p class="cc-case-kicker">{{ case.location }}</p>
+          <h2>{{ case.title }}</h2>
+          <p class="cc-case-description">{{ case.description|truncatewords:30 }}</p>
+          <div class="cc-case-stats">
+            <span><strong>{{ case.suspect_count }}</strong> suspects</span>
+            <span><strong>{{ case.evidence_count }}</strong> clues</span>
+            {% if case.id in solved_case_ids %}<span class="cc-solved-mark">FILE SOLVED</span>{% endif %}
+          </div>
+          <a class="button is-gold is-fullwidth mt-4" href="{% url 'case_preview' case.slug %}">Read the case file <span aria-hidden="true">→</span></a>
+        </div>
+      </article>
+    </div>
+  {% empty %}
+    <div class="column is-12"><div class="cc-empty-state">The archive is empty. Check back when the next case is cleared for release.</div></div>
+  {% endfor %}
+</div>
+{% endblock %}

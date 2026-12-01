@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Case Debrief · {{ attempt.case.title }}{% endblock %}
+{% block content %}
+<header class="cc-result-hero {% if attempt.is_solved %}is-solved{% endif %}">
+  <span class="cc-eyebrow">{% if attempt.is_solved %}CASE CLOSED · EXCELLENT DETECTIVE WORK{% else %}CASE DEBRIEF · THE EVIDENCE HAS SPOKEN{% endif %}</span>
+  <h1>{% if attempt.is_solved %}You found the truth.{% else %}The case is closed.{% endif %}</h1>
+  <p>{{ attempt.case.title }}</p>
+  <div class="cc-result-score"><strong>{{ attempt.score }}</strong><span>XP earned</span></div>
+</header>
+
+<div class="columns is-multiline mt-4">
+  <div class="column is-7">
+    <section class="cc-card cc-gold-border">
+      <span class="cc-eyebrow">YOUR FINAL THEORY</span>
+      <h2 class="cc-result-name">{{ attempt.accused_suspect.name }}</h2>
+      <div class="cc-verdict-receipt">
+        <div><small>YOUR SUSPECT</small><strong>{{ attempt.accused_suspect.name }}</strong><span>{% if attempt.accused_suspect.is_culprit %}Correct culprit{% else %}Not the culprit{% endif %}</span></div>
+        <div><small>YOUR WEAPON</small><strong>{{ attempt.weapon }}</strong><span>{% if attempt.weapon|lower == attempt.case.correct_weapon|lower %}Matches the evidence{% else %}The evidence points elsewhere{% endif %}</span></div>
+        <div><small>YOUR MOTIVE</small><strong>{{ attempt.motive }}</strong><span>{% if attempt.motive|lower == attempt.case.motive|lower %}Motive identified{% else %}Motive not established{% endif %}</span></div>
+      </div>
+      <h3 class="cc-result-subhead">Your reasoning</h3>
+      <p class="cc-result-explanation">{{ attempt.explanation }}</p>
+    </section>
+  </div>
+  <div class="column is-5">
+    <section class="cc-card cc-result-solution">
+      <span class="cc-eyebrow">THE OFFICIAL SOLUTION</span>
+      <h2>{{ culprit.name }}</h2>
+      <p>{{ attempt.case.solution }}</p>
+      <div class="cc-solution-facts">
+        <div><small>WEAPON</small><strong>{{ attempt.case.correct_weapon }}</strong></div>
+        <div><small>MOTIVE</small><strong>{{ attempt.case.motive }}</strong></div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<section class="cc-result-actions">
+  <a class="button is-gold" href="{% url 'dashboard' %}">Back to your dossier</a>
+  <a class="button is-light is-outlined" href="{% url 'case_catalog' %}">Choose another case</a>
+  <a class="button is-light is-outlined" href="{% url 'global_leaderboard' %}">See the leaderboard</a>
+</section>
+{% endblock %}

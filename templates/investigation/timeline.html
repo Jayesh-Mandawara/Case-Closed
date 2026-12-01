@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}Case Timeline · {{ room.room_code }}{% endblock %}
+{% block content %}
+<div class="is-flex is-justify-content-space-between is-align-items-center is-flex-wrap-wrap mb-4">
+  <div>
+    <span class="cc-badge-gold">CHRONOLOGY RECONSTRUCTION</span>
+    <h1 class="title is-3 has-text-white mt-2">Reconstruct the Crime Timeline</h1>
+    <p style="color: var(--cc-muted);">Drag cards or use the Up / Down buttons to place events from earliest (top) to latest (bottom).</p>
+  </div>
+  <a class="button is-light" href="{% url 'game_view' room.room_code %}">Back to Case Hub</a>
+</div>
+
+{% if submission %}
+  <div class="notification is-info is-light mb-4">
+    Last submission: <strong>{{ submission.correct_count }} / {{ submission.total_count }}</strong> events in the exact right position ·
+    Points earned so far: <strong>{{ submission.points_earned }} pts</strong> (Attempts: {{ submission.attempts }}).
+  </div>
+{% endif %}
+
+<div class="columns is-centered">
+  <div class="column is-9">
+    <div id="timelineContainer">
+      {% for ev in events %}
+        <div class="cc-timeline-item" draggable="true" data-id="{{ ev.id }}">
+          <div class="is-flex is-justify-content-space-between is-align-items-center">
+            <div>
+              <span class="cc-badge-gold mr-2">EVENT</span>
+              <strong class="has-text-white">{{ ev.title }}</strong>
+              <span class="is-size-7 ml-2" style="color: var(--cc-gold);">({{ ev.event_time }})</span>
+              <p class="is-size-7 mt-2" style="color: var(--cc-muted);">{{ ev.description }}</p>
+            </div>
+            <div class="buttons are-small ml-3" style="flex-shrink: 0;">
+              <button type="button" class="button is-dark" onclick="moveItem(this, -1)">▲</button>
+              <button type="button" class="button is-dark" onclick="moveItem(this, 1)">▼</button>
+            </div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+
+    {% if participant %}
+      <form method="post" id="timelineForm" class="mt-4">
+        {% csrf_token %}
+        <input type="hidden" name="ordered_ids" id="orderedIdsInput">
+        <button class="button is-gold is-medium is-fullwidth" type="submit">Verify Chronological Order</button>
+      </form>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const container = document.getElementById('timelineContainer');
+  let dragged = null;
+
+  function moveItem(btn, dir) {
+    const card = btn.closest('.cc-timeline-item');
+    if (!card) return;
+    if (dir === -1 && card.previousElementSibling) {
+      container.insertBefore(card, card.previousElementSibling);
+    } else if (dir === 1 && card.nextElementSibling) {
+      container.insertBefore(card.nextElementSibling, card);
+    }
+  }
+
+  if (container) {
+    container.addEventListener('dragstart', e => {
+      dragged = e.target.closest('.cc-timeline-item');
+      if (dragged) dragged.classList.add('is-dragging');
+    });
+
+    container.addEventListener('dragend', () => {
+      if (dragged) dragged.classList.remove('is-dragging');
+      dragged = null;
+    });
+
+    container.addEventListener('dragover', e => {
+      e.preventDefault();
+      const target = e.target.closest('.cc-timeline-item');
+      if (!target || target === dragged) return;
+      const rect = target.getBoundingClientRect();
+      const after = (e.clientY - rect.top) > rect.height / 2;
+      container.insertBefore(dragged, after ? target.nextSibling : target);
+    });
+  }
+
+  const form = document.getElementById('timelineForm');
+  if (form) {
+    form.addEventListener('submit', function () {
+      const ids = Array.from(container.querySelectorAll('.cc-timeline-item')).map(el => el.dataset.id);
+      document.getElementById('orderedIdsInput').value = ids.join(',');
+    });
+  }
+</script>
+{% endblock %}

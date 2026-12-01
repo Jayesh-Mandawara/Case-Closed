@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Login{% endblock %}
+{% block content %}
+<main class="cc-auth-layout">
+  <aside class="cc-auth-story">
+    <span class="cc-eyebrow">CASE CLOSED · PRIVATE BUREAU</span>
+    <h1>Your next<br><em>breakthrough</em><br>starts here.</h1>
+    <p>Pick up the trail where you left it. Your evidence, saved verdicts, and detective record are waiting.</p>
+    <div class="cc-auth-stamp"><span>FIELD NOTE 01</span><strong>Trust the evidence.</strong></div>
+  </aside>
+  <section class="cc-auth-panel">
+    <span class="cc-badge-gold mb-3">SECURE PERSONNEL ACCESS</span>
+    <h2>Welcome back.</h2>
+    <p class="cc-auth-intro">Sign in to reopen your dossier and continue investigating.</p>
+    <form method="post" class="cc-form">
+      {% csrf_token %}
+      {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+      {% for field in form %}
+        <div class="field">
+          <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {% if field.errors %}
+            <p class="help is-danger">{{ field.errors|striptags }}</p>
+          {% endif %}
+        </div>
+      {% endfor %}
+      {% if form.non_field_errors %}
+        <div class="notification is-danger is-light">{{ form.non_field_errors|striptags }}</div>
+      {% endif %}
+      <button class="button is-gold is-fullwidth cc-auth-submit" type="submit">Sign in to your dossier <span aria-hidden="true">→</span></button>
+    </form>
+    <p class="cc-auth-switch">New to the bureau? <a href="{% url 'register' %}{% if next %}?next={{ next|urlencode }}{% endif %}">Create your detective account <span aria-hidden="true">↗</span></a></p>
+  </section>
+</main>
+{% endblock %}

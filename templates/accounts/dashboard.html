@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}Detective Dossier{% endblock %}
+{% block content %}
+<header class="cc-dashboard-hero">
+  <div class="cc-dashboard-monogram">{{ request.user.username|first|upper }}</div>
+  <div class="cc-dashboard-intro">
+    <span class="cc-eyebrow">PERSONNEL FILE · {{ request.user.get_role_display|upper }}</span>
+    <h1>Welcome back, {{ request.user.username }}.</h1>
+    <p>{{ request.user.detective_rank }} <span aria-hidden="true">·</span> Keep following the evidence.</p>
+  </div>
+  <div class="cc-dashboard-xp"><strong>{{ request.user.total_xp }}</strong><span>CAREER XP</span></div>
+  <a class="button is-gold" href="{% url 'case_catalog' %}">Find a new case <span aria-hidden="true">→</span></a>
+</header>
+
+{% if request.user.can_host_rooms %}
+  <section class="cc-card mb-5">
+    <div class="cc-section-heading">
+      <div><span class="cc-eyebrow">YOUR GAME STUDIO</span><h2>Host a game with friends</h2></div>
+      <a class="button is-gold" href="{% url 'host_dashboard' %}">Open game studio <span aria-hidden="true">→</span></a>
+    </div>
+    <p class="cc-muted-copy mb-4">Launch an individual or team investigation, then share its room link or QR code. You can also play any published mystery solo from the case files.</p>
+    {% if hosted_rooms %}
+      <div class="cc-room-list">
+        {% for room in hosted_rooms %}
+          <div class="cc-room-row">
+            <div><span class="cc-case-kicker">ROOM {{ room.room_code }} · {{ room.get_status_display|upper }}</span><strong>{{ room.case.title }}</strong></div>
+            <div class="buttons are-small">
+              <a class="button is-light is-outlined" href="{% url 'lobby' room.room_code %}">QR & roster</a>
+              <a class="button is-gold" href="{% url 'game_view' room.room_code %}">Host controls</a>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="cc-muted-copy">No hosted games yet. Create your first room whenever your group is ready.</p>
+    {% endif %}
+  </section>
+{% endif %}
+
+<section class="cc-section-block">
+  <div class="cc-section-heading">
+    <div><span class="cc-eyebrow">YOUR PRIVATE ARCHIVE</span><h2>Case history</h2></div>
+    <span class="cc-muted-copy">{{ completed_solo_count }} completed file{{ completed_solo_count|pluralize }}</span>
+  </div>
+  <div class="columns is-multiline">
+    {% for attempt in solo_investigations %}
+      <div class="column is-6-tablet is-4-desktop">
+        <a class="cc-history-card" href="{% if attempt.completed_at %}{% url 'solo_case_result' attempt.case.slug %}{% else %}{% url 'solo_case_play' attempt.case.slug %}{% endif %}">
+          <span class="cc-history-score">{% if attempt.completed_at %}{{ attempt.score }} XP{% else %}IN PROGRESS{% endif %}</span>
+          <span class="cc-case-kicker">{% if attempt.completed_at %}DEBRIEF · {{ attempt.completed_at|date:"M j, Y" }}{% else %}STARTED · {{ attempt.started_at|date:"M j, Y" }}{% endif %}</span>
+          <strong>{{ attempt.case.title }}</strong>
+          <span>{{ attempt.case.location }}</span>
+          {% if attempt.completed_at %}
+            <span class="cc-history-outcome">{% if attempt.is_solved %}✓ CASE SOLVED{% else %}◌ VERDICT RECORDED{% endif %}</span>
+            <span class="cc-history-open">Open the case debrief →</span>
+          {% else %}
+            <span class="cc-history-open">Continue investigation →</span>
+          {% endif %}
+        </a>
+      </div>
+    {% empty %}
+      <div class="column is-12">
+        <div class="cc-empty-state cc-empty-with-action">
+          <span class="cc-empty-icon" aria-hidden="true">⌕</span>
+          <h3>Your archive is waiting for its first case.</h3>
+          <p>Pick a mystery, inspect the evidence, and save your first verdict here.</p>
+          <a class="button is-gold mt-3" href="{% url 'case_catalog' %}">Browse open cases</a>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+</section>
+
+{% if participations %}
+  <section class="cc-section-block">
+    <div class="cc-section-heading"><div><span class="cc-eyebrow">CLASSROOM CASES</span><h2>Joined investigations</h2></div></div>
+    <div class="cc-card cc-table-wrap">
+      <table class="table is-fullwidth cc-table">
+        <thead><tr><th>Case</th><th>Room</th><th>Detective / Team</th><th>Score</th><th>Next step</th></tr></thead>
+        <tbody>
+          {% for p in participations %}
+            <tr>
+              <td>{{ p.room.case.title }}</td>
+              <td>{{ p.room.room_code }}</td>
+              <td>{{ p.nickname }}{% if p.team %} · {{ p.team.name }}{% endif %}</td>
+              <td>{{ p.score }} XP</td>
+              <td>
+                {% if p.room.is_revealed %}
+                  <a href="{% url 'results_view' p.room.room_code %}">View results →</a>
+                {% elif p.room.status == 'WAITING' %}
+                  <a href="{% url 'lobby' p.room.room_code %}">Open lobby →</a>
+                {% elif p.room.status == 'COMPLETED' %}
+                  <span class="cc-muted-copy">Room closed</span>
+                {% else %}
+                  <a href="{% url 'game_view' p.room.room_code %}">Continue →</a>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+{% endif %}
+{% endblock %}
